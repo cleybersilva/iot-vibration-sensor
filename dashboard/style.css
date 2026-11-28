@@ -76,3 +76,20 @@ table.truth tr.cur td{color:var(--txt);font-weight:600;background:var(--hi)}
   button.urgent{animation:none}
   *{transition:none!important}
 }
+
+/* ---- Fase 7: acessibilidade ---- */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:absolute;left:8px;top:-60px;z-index:20;background:var(--adv);color:var(--on-acc);padding:10px 14px;border-radius:8px;font-weight:600;text-decoration:none}
+.skip:focus{top:8px}
+details.acc{flex-basis:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 14px}
+details.acc summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+details.acc[open] summary{border-bottom:1px solid var(--line);margin-bottom:4px}
+kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--hi)}
+/* Os pontos das pílulas também mudam de FORMATO (não só de cor): círculo = ok, quadrado = falha, triângulo = atenção */
+.off .dot{border-radius:2px}
+.warnp .dot{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+/* Alto contraste manual (além de prefers-contrast) */
+:root[data-contrast="more"]{--bg:#000;--card:#0b0b0b;--line:#fff;--txt:#fff;--mut:#e0e0e0;--adv:#7cc8ff;--cau:#ffd23f;--warn:#ff7b7b;--ok:#8dff9f;--hov:#1a2633;--hi:#222;--on-acc:#000}
+:root[data-theme="light"][data-contrast="more"]{--bg:#fff;--card:#fff;--line:#000;--txt:#000;--mut:#222;--adv:#0a3a85;--cau:#6b3400;--warn:#8b0000;--ok:#0b5d1e;--hov:#e0e0e0;--hi:#e6e6e6;--on-acc:#fff}
+:root[data-contrast="more"] .card,:root[data-contrast="more"] .banner,:root[data-contrast="more"] .pill,:root[data-contrast="more"] button{border-width:2px}
+@media(max-width:860px){details.acc{order:0}}

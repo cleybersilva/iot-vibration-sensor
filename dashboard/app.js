@@ -4,13 +4,13 @@ import { CONFIG } from "./config.js";
 import { amostraValida } from "./validate.js";
 
 // ------------------------------------------------------------ parâmetros da lógica
-const JANELA_MS     = 120000;  // faixa padrão = últimos 2 min de dados NORMAIS
-const MIN_AMOSTRAS  = 10;      // e pelo menos isso de amostras...
-const MIN_SPAN_MS   = 100000;  // ...cobrindo ~2 min, antes de decidir ("aprendendo padrão")
-// Faixa robusta: mediana + K·desvio absoluto mediano (MAD). Picos isolados (servo, esbarrão) não alargam a
-// faixa como faziam com média ± 3σ: com dados reais, o limite do ruído chegou a +0,7 dBFS (inalcançável).
-const K_DESVIO      = 3;
-const MARGEM        = { vib: [2, 6], som: [4, 10] };   // dB: margem acima da mediana fica entre [mín, máx]
+// ------------------------------------------------------------ REFERÊNCIA FIXA (ajuste aqui)
+// Faixa padrão medida em 28/11/2026 com 2 min de dados normais da placa (mediana + 3·MAD, margem limitada).
+// É CONSTANTE: todo dado novo é comparado com ela. Acima do limite = fora da faixa.
+const REFERENCIA = {
+  vib: { mediana: -44.8, limite: -38.8 },   // vibração, dB re 1 g  (−44,8 dB ≈ 0,0058 g)
+  som: { mediana: -18.2, limite: -2.2 },    // ruído, dBFS (limite = dobro da amplitude do anterior, −8,2 + 6 dB)
+};
 const HISTERESE_DB  = 1;       // para voltar à faixa: abaixo do limite − histerese
 const CONFIRMA      = 2;       // leituras seguidas fora (live a cada ~1-2 s) para mudar de estado
 const GRAFICO_MS    = 300000;  // gráficos no tempo: últimos 5 min
@@ -49,10 +49,9 @@ onValue(ref(db, `${dev}/live`), s => {
   if (live) amostra(live, false);
 }, e => log("Firebase: " + e.message));
 
-// ------------------------------------------------------------ faixa padrão (últimos 2 min de dados normais)
+// ------------------------------------------------------------ amostras (comparadas com a REFERENCIA fixa)
 // Medidas absolutas (independem da calibração da placa): vibração em dB re 1 g, ruído em dBFS.
 const vibDb = v => 20 * Math.log10(Math.max(v?.rms_g ?? 0, 1e-6));
-let janela = [];            // [{t, vib, som}]
 let ultimoTs = 0;
 let ultimoSom = null;       // som "limpo" mais recente (ignora quando o buzzer está tocando)
 let ultimaVib = null;       // vibração "limpa" mais recente (ignora enquanto o servo do flap se move)
@@ -60,7 +59,7 @@ let serie = [];             // [{t, vib, som, fora, lv, ls, mv, ms}] para os gr�
 
 let avisoInvalidoEm = 0;
 function amostra(d, historico) {
-  if (!amostraValida(d)) {     // NaN, texto ou valor fora da faixa física não entra na janela de aprendizado
+  if (!amostraValida(d)) {     // NaN, texto ou valor fora da faixa física é descartado
     if (d && Date.now() - avisoInvalidoEm > 60000) { avisoInvalidoEm = Date.now(); log("Amostra inválida descartada"); }
     return;
   }
@@ -74,47 +73,28 @@ function amostra(d, historico) {
   const vib = d.vib?.mudo ? (ultimaVib ?? vibAgora) : vibAgora;   // o servo faz a placa vibrar (live.vib.mudo)
   if (!d.vib?.mudo) ultimaVib = vibAgora;
   const a = { t: d.ts, vib, som };
-  if (historico) { aprender(a); return; }
+  if (historico) { guardarSerie(a); return; }   // o histórico só preenche os gráficos
   avaliar(a);
 }
 
-// Só aprende com dados normais: durante "fora da faixa" a janela CONGELA (não vira o novo normal).
-function aprender(a) {
-  if (a.som == null) return;
-  janela.push(a);
-  janela.sort((x, y) => x.t - y.t);
-  const ultimo = janela.at(-1).t;
-  janela = janela.filter(x => x.t >= ultimo - JANELA_MS);
-}
+const banda = { vib: { media: REFERENCIA.vib.mediana, limite: REFERENCIA.vib.limite },
+                som: { media: REFERENCIA.som.mediana, limite: REFERENCIA.som.limite } };
 
-const mediana = v => { const s = [...v].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
-function stats(campo) {
-  const v = janela.map(x => x[campo]).filter(x => x != null);
-  const m = mediana(v);
-  const mad = 1.4826 * mediana(v.map(x => Math.abs(x - m)));   // equivale a σ para dados normais
-  const [lo, hi] = MARGEM[campo];
-  return { media: m, desvio: mad, limite: m + Math.min(hi, Math.max(lo, K_DESVIO * mad)) };
-}
-function guardarSerie(a, comBanda) {
-  serie.push(comBanda && banda ? { t: a.t, vib: a.vib, som: a.som, fora, lv: banda.vib.limite, ls: banda.som.limite, mv: banda.vib.media, ms: banda.som.media }
-                               : { t: a.t, vib: a.vib, som: a.som, fora: false });
-  serie = serie.filter(x => x.t >= a.t - GRAFICO_MS);
-}
-
-function pronta() {
-  return janela.length >= MIN_AMOSTRAS && janela.at(-1).t - janela[0].t >= MIN_SPAN_MS;
+function guardarSerie(a) {
+  serie.push({ t: a.t, vib: a.vib, som: a.som, lv: banda.vib.limite, ls: banda.som.limite, mv: banda.vib.media, ms: banda.som.media });
+  serie.sort((x, y) => x.t - y.t);
+  const fim = serie.at(-1).t;
+  serie = serie.filter(x => x.t >= fim - GRAFICO_MS);
 }
 
 // ------------------------------------------------------------ estado
 let fora = false, contaFora = 0, contaDentro = 0;
-let indice = 0, banda = null, atual = null;
+let indice = 0, atual = null;
 let flap = false;                 // comando do operador
 let enviadoEm = 0, confirmadoMs = null, esperando = false;
 
 function avaliar(a) {
   atual = a;
-  if (!pronta()) { aprender(a); banda = janela.length ? { vib: stats("vib"), som: stats("som") } : null; guardarSerie(a, false); decidir(); return; }
-  banda = { vib: stats("vib"), som: stats("som") };
   const iv = (a.vib - banda.vib.media) / (banda.vib.limite - banda.vib.media);
   const is = a.som == null ? 0 : (a.som - banda.som.media) / (banda.som.limite - banda.som.media);
   indice = Math.max(iv, is);
@@ -127,17 +107,14 @@ function avaliar(a) {
     contaDentro = abaixo ? contaDentro + 1 : 0;
     if (contaDentro >= CONFIRMA) { fora = false; contaDentro = 0; log("Dados de volta à faixa padrão"); }
   }
-  // Só aprende amostras normais: congelada enquanto fora, e leituras acima do limite (mesmo antes de
-  // confirmar a mudança) nunca entram, para a perturbação não contaminar a faixa.
-  if (!fora && !acima) aprender(a);
   a.acimaVib = a.vib > banda.vib.limite; a.acimaSom = a.som != null && a.som > banda.som.limite;
-  guardarSerie(a, true);
+  guardarSerie(a);
   decidir();
 }
 
 // A regra: turbulento = (dados fora da faixa) XOR (flap acionado); o alarme soa quando turbulento.
 const foraEfetivo = () => fora || $("chkForce").checked;
-const turbulento = () => pronta() && (foraEfetivo() !== flap);
+const turbulento = () => foraEfetivo() !== flap;
 
 let alarmeAnt = null;
 function decidir() {
@@ -169,7 +146,7 @@ function souControlador() {
 async function enviar(forcar = false) {
   if ($("chkView").checked || (!souControlador() && !forcar)) return;
   const cmd = { alarme: turbulento(), flap, ts: serverTimestamp(), origem: TAB,
-                fluxo: !pronta() ? "APRENDENDO" : turbulento() ? "TURBULENTO" : "LAMINAR" };
+                fluxo: turbulento() ? "TURBULENTO" : "LAMINAR" };
   const mudou = !remoto || remoto.origem !== TAB || remoto.alarme !== cmd.alarme || remoto.flap !== cmd.flap;
   if (mudou) { enviadoEm = Date.now(); esperando = true; }
   try { await set(ref(db, `${dev}/cmd/atuadores`), cmd); }
@@ -186,19 +163,19 @@ $("btnFlap").onclick = () => {
 $("btnTake").onclick = () => { log("Este painel assumiu o controle"); auditar("assumir"); enviar(true); };
 $("chkForce").onchange = () => { log($("chkForce").checked ? "Teste: dados forçados fora da faixa" : "Teste encerrado"); auditar($("chkForce").checked ? "teste_on" : "teste_off"); decidir(); };
 
-// Ao abrir: carrega os últimos 2 min do histórico para a faixa já começar preenchida.
+// Ao abrir: carrega os últimos 5 min do histórico para os gráficos já começarem preenchidos.
 // As chaves que o Firebase gera (push id) começam com o horário em base 64: filtrar pela chave dispensa
-// índice no banco e baixa só os 2 min (orderByChild sem índice baixaria o histórico inteiro).
+// índice no banco e baixa só os 5 min (orderByChild sem índice baixaria o histórico inteiro).
 const PUSH = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
 function chaveDoHorario(ms) {
   let s = "";
   for (let i = 0; i < 8; i++) { s = PUSH[ms % 64] + s; ms = Math.floor(ms / 64); }
   return s;
 }
-get(query(ref(db, `${dev}/history`), orderByKey(), startAt(chaveDoHorario(agora() - JANELA_MS)))).then(s => {
+get(query(ref(db, `${dev}/history`), orderByKey(), startAt(chaveDoHorario(agora() - GRAFICO_MS)))).then(s => {
   const h = Object.values(s.val() ?? {}).sort((a, b) => a.ts - b.ts);
   h.forEach(d => amostra(d, true));
-  log(`Histórico: ${h.length} pontos dos últimos 2 min carregados`);
+  log(`Histórico: ${h.length} pontos dos últimos 5 min carregados`);
 }).catch(e => log("Histórico: " + e.message));
 
 // ------------------------------------------------------------ tela
@@ -226,24 +203,22 @@ function render() {
   const b = $("banner");
   const tur = turbulento(), f = foraEfetivo();
   if (!fresh && !$("chkForce").checked) { b.className = "banner"; $("bannerTxt").textContent = liveAt ? "SEM DADOS ATUAIS" : "AGUARDANDO DADOS"; $("bannerSub").textContent = "sem renovação, a placa desliga o alarme e recolhe o flap em 20 s"; }
-  else if (!pronta()) { b.className = "banner"; $("bannerTxt").textContent = "APRENDENDO PADRÃO"; $("bannerSub").textContent = `coletando 2 min de dados normais (${janela.length} amostras)`; }
   else if (!tur) { b.className = "banner lam"; $("bannerTxt").textContent = "FLUXO LAMINAR"; $("bannerSub").textContent = f ? "flap acionado compensando a perturbação (sensores fora da faixa)" : "dentro da faixa padrão"; }
   else { b.className = "banner tur"; $("bannerTxt").textContent = "FLUXO TURBULENTO"; $("bannerSub").textContent = f ? "dados fora da faixa: alarme acionado, acione o flap" : "flap acionado sem necessidade: alarme acionado, recolha o flap"; }
 
   // alerta imediato: o 1º valor acima do padrão já aparece, antes de confirmar
-  if (pronta() && !fora && contaFora > 0) $("bannerSub").textContent = `⚠ valor acima do padrão: confirmando (${contaFora}/${CONFIRMA})`;
+  if (!fora && contaFora > 0) $("bannerSub").textContent = `⚠ valor acima do padrão: confirmando (${contaFora}/${CONFIRMA})`;
   $("vNow").classList.toggle("alto", !!atual?.acimaVib); $("sNow").classList.toggle("alto", !!atual?.acimaSom);
 
   ["tt00", "tt10", "tt11", "tt01"].forEach(id => $(id).classList.remove("cur"));
-  if (pronta()) $(`tt${+f}${+flap}`).classList.add("cur");
+  $(`tt${+f}${+flap}`).classList.add("cur");
 
   $("sensors").classList.toggle("stale", !fresh);
   $("vNow").textContent = atual ? `${fmt(atual.vib)} dB re 1 g · ${fmt(live?.vib?.rms_g, 4)} g` : "—";
   $("sNow").textContent = atual?.som != null ? `${fmt(atual.som)} dBFS${live?.som?.mudo ? " (buzzer tocando: valor anterior)" : ""}` : "—";
-  $("vBand").textContent = banda ? `${fmt(banda.vib.media)} ± ${fmt(banda.vib.desvio)} · limite ${fmt(banda.vib.limite)}` : "—";
-  $("sBand").textContent = banda ? `${fmt(banda.som.media)} ± ${fmt(banda.som.desvio)} · limite ${fmt(banda.som.limite)}` : "—";
-  const span = janela.length > 1 ? (janela.at(-1).t - janela[0].t) / 1000 : 0;
-  $("win").textContent = `${janela.length} amostras · ${fmt(span, 0)} s${fora ? " · CONGELADA (dados fora)" : ""}`;
+  $("vBand").textContent = `normal ${fmt(banda.vib.media)} · limite ${fmt(banda.vib.limite)} dB`;
+  $("sBand").textContent = `normal ${fmt(banda.som.media)} · limite ${fmt(banda.som.limite)} dBFS`;
+  $("win").textContent = "fixa no código (REFERENCIA em app.js)";
   const bar = $("idxBar");
   bar.style.width = Math.min(100, Math.max(0, indice) * 50) + "%";
   bar.style.background = indice >= 1 ? "var(--warn)" : indice >= 0.7 ? "var(--cau)" : "var(--adv)";

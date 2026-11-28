@@ -56,23 +56,23 @@
         <p class="hint" id="wingHint"></p>
       </div>
       <div class="card" id="sensors">
-        <h2>Sensores × faixa padrão (aprendida nos últimos 2 min de dados normais)</h2>
+        <h2>Sensores × referência fixa</h2>
         <dl>
           <dt>Vibração (RMS)</dt><dd id="vNow">—</dd>
-          <dt>Vibração · faixa padrão</dt><dd id="vBand">—</dd>
+          <dt>Vibração · referência</dt><dd id="vBand">—</dd>
           <dt>Ruído (nível)</dt><dd id="sNow">—</dd>
-          <dt>Ruído · faixa padrão</dt><dd id="sBand">—</dd>
-          <dt>Janela de aprendizado</dt><dd id="win">—</dd>
+          <dt>Ruído · referência</dt><dd id="sBand">—</dd>
+          <dt>Referência</dt><dd id="win">—</dd>
         </dl>
         <div class="bar" aria-hidden="true"><i id="idxBar"></i><b></b></div>
         <p class="hint" id="idxTxt">Índice: —</p>
       </div>
       <div class="card charts">
-        <h2>Ruído e vibração no tempo (últimos 5 min) × faixa padrão</h2>
+        <h2>Ruído e vibração no tempo (últimos 5 min) × referência</h2>
         <canvas id="chVib" width="900" height="170" role="img" aria-label="Gráfico da vibração ao longo do tempo, com a faixa padrão e o limite"></canvas>
         <canvas id="chSom" width="900" height="170" role="img" aria-label="Gráfico do ruído ao longo do tempo, com a faixa padrão e o limite"></canvas>
-        <div class="legend"><span><i class="lg-med"></i>medida</span><span><i class="lg-ok"></i>mediana (padrão)</span>
-          <span><i class="lg-lim"></i>limite</span><span><i class="lg-faixa"></i>faixa padrão</span><span><i class="lg-fora"></i>acima do limite</span></div>
+        <div class="legend"><span><i class="lg-med"></i>medida</span><span><i class="lg-ok"></i>normal (referência)</span>
+          <span><i class="lg-lim"></i>limite</span><span><i class="lg-faixa"></i>faixa normal</span><span><i class="lg-fora"></i>acima do limite</span></div>
       </div>
       <div class="card charts">
         <h2>Frequências: espectro (FFT) atual × pico máximo</h2>

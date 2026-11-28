@@ -70,7 +70,8 @@ const pausa = ligar("chkPause", "a11y-pausa", on => { root.dataset.motion = on ?
 ligar("chkContrast", "a11y-contraste", on => { if (on) root.dataset.contrast = "more"; else delete root.dataset.contrast; });
 // Quem pede menos movimento no sistema começa com a animação pausada (após 1,5 s, para já haver uma imagem desenhada).
 if (ler("a11y-pausa") === null && matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  setTimeout(() => { pausa.checked = true; pausa.dispatchEvent(new Event("change")); }, 1500);
+  // Padrão do sistema, não escolha da pessoa: aplica sem gravar (se ela desligar o pedido no sistema, a animação volta).
+  setTimeout(() => { if (ler("a11y-pausa") === null) { pausa.checked = true; root.dataset.motion = "pausado"; } }, 1500);
 }
 
 // ---------------------------------------------------------------- alerta sonoro opcional (além do buzzer da placa)
@@ -97,6 +98,7 @@ function beep() {
 
 // ---------------------------------------------------------------- atalhos (nunca no flap)
 addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("acc").open) { $("acc").open = false; $("acc").querySelector("summary").focus(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
   const k = e.key.toLowerCase();
   if (k === "t") $("btnTheme").click();

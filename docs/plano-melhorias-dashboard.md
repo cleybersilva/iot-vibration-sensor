@@ -56,7 +56,7 @@ Só apresentação: nenhuma mudança na lógica de decisão nem no envio de coma
 
 ## Status da Fase 7 (2026-11-28)
 
-Quase tudo em `a11y.js`, que só **observa** o DOM que o `app.js` já atualiza. Em `app.js` entrou 1 linha (pausa da animação).
+Quase tudo em `a11y.js`, que só **observa** o DOM que o `app.js` já atualiza. Em `app.js` entrou 1 linha (pausa da animação; depois ampliada para 6, ver "Tela inteira").
 
 | Tarefa | Situação |
 |---|---|
@@ -70,6 +70,22 @@ Quase tudo em `a11y.js`, que só **observa** o DOM que o `app.js` já atualiza. 
 | 7.8 auditoria | **feito com axe-core**: 0 violações e 0 itens incompletos em 6 combinações (escuro, claro, alto contraste, celular). Corrigido: faltava `<main>`. Lighthouse não rodou |
 
 **Observação do teste (Fase 4.1):** o painel abre com `flap = recolhido`, mas a placa estava reportando `ACIONADO` no último `live`. Vale conferir no hardware o que acontece ao abrir um painel novo nessa situação.
+
+## Tela inteira no notebook (2026-11-28)
+
+Antes: largura fixa de 1180 px (363 px de margem vazia em 1920; 86 px em 1366), asa sempre em 724×337 e página com 997 px de altura (rolava 340 px num notebook de 657 px).
+
+| Mudança | Resultado medido |
+|---|---|
+| Largura fluida (sem `max-width`) | usa 100% da janela em 1024, 1366, 1536 e 1920 |
+| Em telas de computador (≥ 1000 px de largura e ≥ 620 px de altura) a página se ajusta à altura | sem rolagem da página; a asa ocupa o espaço que sobra; a coluna da direita rola por dentro se não couber |
+| Espaçamento compacto e sensores em duas colunas | asa de 161 px para 274 px de altura em 1366×657 (347 px em 1536×730; 567 px em 1920×950) |
+| Botão "Tela cheia" (Fullscreen API) | alterna e esconde-se se o navegador não suportar |
+| Acessibilidade vira menu suspenso no computador | não ocupa altura da página; `Esc` fecha |
+
+Em janelas baixas (< 620 px de altura) e no celular volta o layout com rolagem de página.
+
+**Bug da Fase 7 corrigido:** a pausa da animação, quando gravada, deixava a asa **vazia** ao recarregar (o `frame()` retornava sem desenhar). Agora, em pausa, a asa e o flap seguem desenhados e atualizados, só sem as partículas. Também: a pausa automática de quem pede "reduzir movimento" no sistema deixou de ser gravada como se fosse escolha da pessoa.
 
 ## 1. Modelo de ameaças (resumo)
 

@@ -14,7 +14,7 @@
 
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,Segoe UI,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:12px 16px 32px}
+.wrap{max-width:none;margin:0;padding:12px clamp(12px,2vw,28px) 32px}   /* ocupa a largura toda da janela */
 :focus-visible{outline:3px solid var(--adv);outline-offset:2px}
 
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -93,3 +93,51 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 :root[data-theme="light"][data-contrast="more"]{--bg:#fff;--card:#fff;--line:#000;--txt:#000;--mut:#222;--adv:#0a3a85;--cau:#6b3400;--warn:#8b0000;--ok:#0b5d1e;--hov:#e0e0e0;--hi:#e6e6e6;--on-acc:#fff}
 :root[data-contrast="more"] .card,:root[data-contrast="more"] .banner,:root[data-contrast="more"] .pill,:root[data-contrast="more"] button{border-width:2px}
 @media(max-width:860px){details.acc{order:0}}
+
+/* ---- Tela inteira em computador/notebook: a página se ajusta à ALTURA da janela, sem rolar a página inteira.
+   A coluna da esquerda cresce (a asa ocupa o espaço que sobra); a da direita rola por dentro se não couber. ---- */
+@media(min-width:1000px) and (min-height:620px){
+  html,body{height:100%;overflow:hidden}
+  .wrap{height:100dvh;display:flex;flex-direction:column;padding-bottom:12px}
+  header{flex:none}
+  .banner{flex:none}
+  main{flex:1;min-height:0;display:flex;flex-direction:column}
+  .grid{flex:1;min-height:0;margin-top:12px;align-items:stretch;grid-template-columns:minmax(0,1fr) clamp(320px,27vw,460px)}
+  .grid>div{min-height:0;display:flex;flex-direction:column}
+  .grid>div>.card{flex:none}
+  .grid>div:first-child>.wing{flex:1;min-height:0;display:flex;flex-direction:column}
+  .wing canvas{flex:1 1 0;min-height:0;height:0;width:100%;object-fit:contain}
+  .grid>div:last-child{overflow-y:auto;padding-right:2px}
+  .card{margin-bottom:10px}
+  label{min-height:36px}                    /* alvo menor só com mouse; no toque continua 44 px (regra abaixo) */
+}
+@media(min-width:1000px) and (min-height:620px) and (pointer:coarse){label{min-height:44px}}
+
+/* Compactação para notebook: a asa é a figura principal e não pode ficar espremida pelo restante. */
+@media(min-width:1000px) and (min-height:620px){
+  .wrap{padding-top:8px;padding-bottom:10px}
+  header{margin-bottom:8px}
+  h1{font-size:17px}
+  .pill{padding:3px 10px}
+  button.theme{min-height:32px;padding:4px 12px}
+  .banner{padding:8px 14px;font-size:18px}
+  .grid{margin-top:8px}
+  .card{padding:10px 14px}
+  .card h2{margin-bottom:6px}
+  .wing{padding:8px 10px}
+  .wing .hint{margin-top:4px}
+  #sensors dl{grid-template-columns:auto 1fr auto 1fr;gap:2px 14px}
+  #sensors dl dt:last-of-type{grid-column:1}
+  #sensors dl dd:last-of-type{grid-column:2 / -1;text-align:left}
+  .bar{margin:6px 0 2px}
+}
+
+/* Painel de acessibilidade como menu suspenso no computador: não ocupa altura da página. Esc fecha. */
+@media(min-width:1000px){
+  details.acc{position:relative;flex-basis:auto;border:0;background:transparent;padding:0}
+  details.acc summary{min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;list-style:none}
+  details.acc summary::-webkit-details-marker{display:none}
+  details.acc[open] summary{border-bottom:1px solid var(--line);margin:0}
+  .acc-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:min(420px,90vw);background:var(--card);
+    border:1px solid var(--line);border-radius:10px;padding:6px 14px;box-shadow:0 8px 24px rgb(0 0 0 / .35)}
+}

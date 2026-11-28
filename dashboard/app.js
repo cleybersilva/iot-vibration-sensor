@@ -299,7 +299,12 @@ function drawWing() {
 
 let last = performance.now();
 function frame(now) {
-  if (document.documentElement.dataset.motion === "pausado") { last = now; requestAnimationFrame(frame); return; }  // pausa (a11y.js)
+  if (document.documentElement.dataset.motion === "pausado") {   // pausa (a11y.js): sem partículas; asa e flap seguem atualizados
+    const dtp = Math.min(0.05, (now - last) / 1000); last = now;
+    flapAng += ((flap ? FLAP_MAX : 0) - flapAng) * Math.min(1, dtp * 3);
+    g.clearRect(0, 0, W, H); drawWing();
+    requestAnimationFrame(frame); return;
+  }
   const dt = Math.min(0.05, (now - last) / 1000) * slow, t = now / 1000 * slow; last = now;
   // a exibição segue a regra (fora XOR flap): o flap baixado sem necessidade também perturba o fluxo
   const target = turbulento() ? Math.min(1, 0.6 + Math.max(0, indice - 1) * 0.25) : 0;

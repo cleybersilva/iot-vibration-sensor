@@ -9,11 +9,19 @@
 ![Placa](https://img.shields.io/badge/Placa-RoboCore_ESP32-e11d48?style=for-the-badge)
 ![Firmware](https://img.shields.io/badge/Firmware-PlatformIO_%2B_Arduino-f97316?style=for-the-badge)
 ![Nuvem](https://img.shields.io/badge/Nuvem-Firebase_RTDB-f59e0b?style=for-the-badge)
-![Testes](https://img.shields.io/badge/Testes-144_passando-16a34a?style=for-the-badge)
+![Testes](https://img.shields.io/badge/Testes-179_passando-16a34a?style=for-the-badge)
 
 </div>
 
 ---
+
+## 🌐 Demonstração online
+
+- **Landing page:** https://cleybersilva.github.io/iot-vibration-sensor/ (apresentação, demonstração interativa da regra do escoamento, VLibras e botão para o painel).
+- **Painel:** https://cleybersilva.github.io/iot-vibration-sensor/dashboard/
+- Os dois são **PWA**: podem ser instalados como app e abrem sem rede com a última versão vista.
+- O painel publicado só mostra dados da placa se o repositório tiver o secret `FIREBASE_API_KEY` e a variável `FIREBASE_DATABASE_URL` (a chave nunca é versionada). Sem eles, abre sem dados.
+- Publicação automática a cada merge na `main` (`.github/workflows/pages.yml`).
 
 ## 📄 Resumo
 
@@ -219,7 +227,7 @@ Siga o passo a passo da [seção 1](#1--como-funciona). Para mexer no painel e t
 ```bash
 cd dashboard
 npm ci
-npm run check        # 40 testes unitários + 60 testes e2e (placa simulada, sem rede e sem tocar o banco real)
+npm run check        # 40 testes unitários + 95 testes e2e (placa simulada, sem rede e sem tocar o banco real)
 ```
 
 ---
@@ -294,6 +302,7 @@ Tem tema claro e escuro, modo de alto contraste, pausa da animação, modo tela 
 │   ├── runbook-seguranca.md      operação: incidente, chave, SDK, dependências
 │   ├── plano-melhorias-dashboard.md  plano com tarefas e estimativas
 │   └── img/
+├── landing/                      landing page (apresentação, demonstração, VLibras, PWA)
 ├── dashboard/                    painel do operador (HTML, JS e CSS, sem build)
 │   ├── app.js                    lógica do escoamento, alarme e flap
 │   ├── analysis.js, charts.js    abas de tendências, eventos, espectros
@@ -331,7 +340,7 @@ Tem tema claro e escuro, modo de alto contraste, pausa da animação, modo tela 
 **Qualidade**
 
 - **Firmware:** 20 testes do núcleo no PC (`pio test -e native`).
-- **Painel:** 40 testes unitários e 60 testes e2e (layout em notebooks e celular, ciclo laminar/turbulento/alarme/flap, CSP, acessibilidade com axe-core), todos contra uma placa simulada.
+- **Painel:** 40 testes unitários e 95 testes e2e (layout em notebooks e celular, landing e PWA, ciclo laminar/turbulento/alarme/flap, CSP, acessibilidade com axe-core), todos contra uma placa simulada.
 - **Regras do Firebase:** 24 testes no emulador, mais conferência com dados reais da placa.
 - **CI:** segredos, testes, e2e, auditoria de dependências e CodeQL.
 - **Acessibilidade:** leitor de tela (anúncios só quando o estado muda), teclado, tema claro e escuro, alto contraste, pausa da animação e estado que não depende só de cor.

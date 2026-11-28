@@ -6,22 +6,22 @@ const CMD = `${DEV}/cmd/atuadores`;
 
 test("ciclo completo: laminar, turbulência liga o alarme, flap compensa, flap sem necessidade, recolher", async ({ page }) => {
   await abrir(page);
-  await expect(banner(page), "a faixa padrão nasce pronta pelo histórico de 2 min").toHaveText("FLUXO LAMINAR");
+  await expect(banner(page), "a faixa padrão nasce pronta pelo histórico de 2 min").toHaveText("ESCOAMENTO LAMINAR");
 
   await enviarLeituras(page, anormal, 4);
-  await expect(banner(page)).toHaveText("FLUXO TURBULENTO");
+  await expect(banner(page)).toHaveText("ESCOAMENTO TURBULENTO");
   expect((await ultimaEscrita(page, CMD)).alarme, "alarme enviado à placa").toBe(true);
 
   await expect(page.locator("#btnFlap")).toBeEnabled();
   await page.click("#btnFlap");                                   // operador aciona o flap
-  await expect(banner(page), "dados fora da faixa + flap = laminar").toHaveText("FLUXO LAMINAR");
+  await expect(banner(page), "dados fora da faixa + flap = laminar").toHaveText("ESCOAMENTO LAMINAR");
   const cmd = await ultimaEscrita(page, CMD);
   expect(cmd).toMatchObject({ flap: true, alarme: false, fluxo: "LAMINAR" });
 
   await enviarLeituras(page, ts => leitura(ts, 3), 5);              // dados voltam ao normal com o flap ainda acionado
-  await expect(banner(page), "flap acionado sem necessidade também perturba").toHaveText("FLUXO TURBULENTO");
+  await expect(banner(page), "flap acionado sem necessidade também perturba").toHaveText("ESCOAMENTO TURBULENTO");
   await page.click("#btnFlap");                                   // recolhe
-  await expect(banner(page)).toHaveText("FLUXO LAMINAR");
+  await expect(banner(page)).toHaveText("ESCOAMENTO LAMINAR");
   expect(await ultimaEscrita(page, CMD)).toMatchObject({ flap: false, alarme: false });
 });
 
@@ -37,25 +37,14 @@ test("cada ação do operador gera um registro de auditoria com o uid", async ({
 
 test("amostras inválidas não ensinam um normal errado nem disparam alarme", async ({ page }) => {
   await abrir(page);
-  await expect(banner(page)).toHaveText("FLUXO LAMINAR");
+  await expect(banner(page)).toHaveText("ESCOAMENTO LAMINAR");
   const antes = (await escritas(page)).filter(e => e.path === CMD).length;
   const invalida = ts => ({ ...leitura(ts), vib: { rms_g: 1e9, delta_db: 0 } });   // absurdo: o validador descarta
   await enviarLeituras(page, invalida, 5);
-  await expect(banner(page)).toHaveText("FLUXO LAMINAR");
+  await expect(banner(page)).toHaveText("ESCOAMENTO LAMINAR");
   const depois = await ultimaEscrita(page, CMD);
   expect(depois?.alarme ?? false).toBe(false);
   expect((await escritas(page)).filter(e => e.path === CMD).length - antes, "nada de novo foi enviado com alarme").toBeLessThan(3);
-});
-
-test("'Só visualizar' não envia comandos", async ({ page }) => {
-  await abrir(page);
-  await expect(banner(page)).toHaveText("FLUXO LAMINAR");
-  await page.check("#chkView");
-  const antes = (await escritas(page)).filter(e => e.path === CMD).length;
-  await enviarLeituras(page, anormal, 4);
-  await expect(banner(page), "continua mostrando o estado").toHaveText("FLUXO TURBULENTO");
-  expect((await escritas(page)).filter(e => e.path === CMD).length, "mas nenhuma escrita nova").toBe(antes);
-  await expect(page.locator("#pCtrl")).toContainText("Só visualização");
 });
 
 test("painel que não é o controlador não escreve e oferece assumir o controle", async ({ page }) => {

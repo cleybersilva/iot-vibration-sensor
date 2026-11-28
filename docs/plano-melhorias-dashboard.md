@@ -98,7 +98,7 @@ Quatro abas novas, **somente leitura** (não escrevem no banco nem tocam a lógi
 | 8.3 Espectros | **feito**: espectro atual, pico máximo, picos ▼ com a frequência, picos da referência, interferência ODR×n no som, espectrograma de 5 min, pausar, zerar, PNG e CSV |
 | 8.4 Limiares e dispositivo | **feito**: conexão da placa, calibração (com aviso se > 7 dias) e limites, tudo somente leitura |
 
-**Segurança operacional:** se o fluxo virar TURBULENTO enquanto a pessoa olha outra aba **e este painel é o controlador**, a tela volta para o comando do flap (quem só observa não é interrompido).
+**Segurança operacional:** se o escoamento virar TURBULENTO enquanto a pessoa olha outra aba **e este painel é o controlador**, a tela volta para o comando do flap (quem só observa não é interrompido).
 
 **Defeito encontrado nos testes e corrigido (da Fase 5):** a CSP bloqueava o long-polling do Firebase e o painel ficava sem dados quando o WebSocket falhava. Detalhes em `docs/seguranca.md`.
 

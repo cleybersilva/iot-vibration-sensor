@@ -30,7 +30,7 @@ const titulo = () => $("bannerTxt").textContent.trim();
 let anteriorTitulo = titulo();
 observar($("bannerTxt"), titulo, t => {
   const sub = $("bannerSub").textContent.trim();
-  const tur = t === "FLUXO TURBULENTO";
+  const tur = t === "ESCOAMENTO TURBULENTO";
   falar(`${t}. ${sub}`, tur);
   if (tur && anteriorTitulo !== t) beep();
   anteriorTitulo = t;

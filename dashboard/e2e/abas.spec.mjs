@@ -74,12 +74,13 @@ test("turbulência com este painel no controle volta para o comando do flap", as
   await expect(aba(page), "volta para a Visão geral").toHaveAttribute("id", "t-visao");
 });
 
-test("quem só observa não é tirado da análise", async ({ page }) => {
-  await abrir(page);
-  await page.check("#chkView");
+test("quem não está no controle não é tirado da análise", async ({ page }) => {
+  const dados = semente();                                         // outro painel está no controle: este só observa
+  dados.hums["esp32-e2e"].cmd = { atuadores: { alarme: false, flap: false, ts: Date.now(), origem: "dash-outro", fluxo: "LAMINAR" } };
+  await abrir(page, dados);
   await page.click("#t-esp");
   await enviarLeituras(page, anormal, 4);
-  await expect(page.locator("#bannerTxt")).toHaveText("FLUXO TURBULENTO");
+  await expect(page.locator("#bannerTxt")).toHaveText("ESCOAMENTO TURBULENTO");
   await expect(aba(page)).toHaveAttribute("id", "t-esp");
 });
 

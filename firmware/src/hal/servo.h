@@ -8,5 +8,6 @@ void setTarget(float deg);  // limitado a 0..180
 float target();
 float position();           // ângulo atual (anda até o alvo a FLAP_VEL_DEG_S)
 bool moving();
+bool busy();               // movendo ou parou há menos de 1 s: a vibração medida inclui o próprio servo
 
 }  // namespace servo

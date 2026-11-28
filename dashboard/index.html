@@ -60,6 +60,21 @@
         <div class="bar" aria-hidden="true"><i id="idxBar"></i><b></b></div>
         <p class="hint" id="idxTxt">Índice: —</p>
       </div>
+      <div class="card charts">
+        <h2>Ruído e vibração no tempo (últimos 5 min) × faixa padrão</h2>
+        <canvas id="chVib" width="900" height="170" role="img" aria-label="Gráfico da vibração ao longo do tempo, com a faixa padrão e o limite"></canvas>
+        <canvas id="chSom" width="900" height="170" role="img" aria-label="Gráfico do ruído ao longo do tempo, com a faixa padrão e o limite"></canvas>
+        <div class="legend"><span><i class="lg-med"></i>medida</span><span><i class="lg-ok"></i>mediana (padrão)</span>
+          <span><i class="lg-lim"></i>limite</span><span><i class="lg-faixa"></i>faixa padrão</span><span><i class="lg-fora"></i>acima do limite</span></div>
+      </div>
+      <div class="card charts">
+        <h2>Frequências: espectro (FFT) atual × pico máximo</h2>
+        <canvas id="spVib" width="900" height="190" role="img" aria-label="Espectro de frequências da vibração"></canvas>
+        <canvas id="spSom" width="900" height="190" role="img" aria-label="Espectro de frequências do ruído"></canvas>
+        <div class="legend"><span><i class="lg-med"></i>atual</span><span><i class="lg-fora"></i>pico máximo (desde que abriu)</span>
+          <span><i class="lg-pk"></i>picos detectados pela placa</span></div>
+        <button class="small" id="btnHold" type="button">Zerar pico máximo</button>
+      </div>
     </div>
 
     <div>

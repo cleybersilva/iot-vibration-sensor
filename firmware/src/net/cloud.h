@@ -37,6 +37,8 @@ struct Status {
   int lastHttp = 0;
   uint32_t sent = 0, failed = 0, dropped = 0, queued = 0;
   char auth[8] = "-";  // "anon", "aberto" (sem token: só funciona com regras abertas) ou "-"
+  uint32_t lastOkAgeS = 0;  // segundos desde o último envio/consulta bem-sucedido
+  char ip[16] = "";
 };
 
 void begin();  // chamar no setup; sem WIFI_SSID a nuvem fica desligada

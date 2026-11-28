@@ -13,6 +13,7 @@ constexpr uint32_t kFreq = 50;
 constexpr uint8_t kBits = 14;
 std::atomic<float> tgt{FLAP_RECOLHIDO_DEG};
 std::atomic<float> pos{FLAP_RECOLHIDO_DEG};
+std::atomic<uint32_t> lastMoveMs{0};
 
 void write(float deg) {
   const float us = SERVO_MIN_US + (SERVO_MAX_US - SERVO_MIN_US) * deg / 180.0f;
@@ -28,6 +29,7 @@ void task(void*) {
       p = (t > p) ? (p + step > t ? t : p + step) : (p - step < t ? t : p - step);
       pos = p;
       write(p);
+      lastMoveMs = millis();
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }
@@ -45,5 +47,6 @@ void setTarget(float deg) { tgt = deg < 0 ? 0 : deg > 180 ? 180 : deg; }
 float target() { return tgt; }
 float position() { return pos; }
 bool moving() { return pos != tgt; }
+bool busy() { return moving() || (lastMoveMs != 0 && millis() - lastMoveMs < 1000); }
 
 }  // namespace servo

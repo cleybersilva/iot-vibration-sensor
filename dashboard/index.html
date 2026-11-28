@@ -3,53 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
 <title>Asa HUMS</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- Rodar: python -m http.server 8080 (nesta pasta) e abrir http://localhost:8080
      Toda a comunicação com a placa passa pelo Firebase: funciona de qualquer rede, também em https. -->
-<style>
-:root{--bg:#1e1f22;--card:#2a2c30;--line:#3a3d42;--txt:#e8eaed;--mut:#9aa0a6;
-  --adv:#4dabf7;--cau:#fab005;--warn:#fa5252;--ok:#69db7c}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,Segoe UI,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:12px 16px 32px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
-h1{font-size:18px;margin:0;font-weight:600}
-.pills{display:flex;flex-wrap:wrap;gap:8px}
-.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mut)}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);margin-right:6px}
-.on .dot{background:var(--ok)} .off .dot{background:var(--warn)} .warnp .dot{background:var(--cau)}
-.banner{border-radius:8px;padding:12px 16px;font-size:20px;font-weight:700;letter-spacing:.04em;
-  background:var(--card);border-left:8px solid var(--mut);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.banner small{font-size:13px;font-weight:400;color:var(--mut);letter-spacing:0;align-self:center}
-.banner.lam{border-color:var(--adv)} .banner.tur{border-color:var(--warn);background:#3a2426}
-.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:12px;margin-top:12px}
-@media(max-width:860px){.grid{grid-template-columns:1fr}}
-.card{background:var(--card);border-radius:8px;padding:14px 16px;margin-bottom:12px}
-.card h2{font-size:13px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
-canvas{width:100%;height:auto;display:block;border-radius:6px;background:var(--bg)}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
-dt{color:var(--mut)} dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-button{font:inherit;font-weight:600;width:100%;padding:14px;border-radius:8px;border:2px solid var(--adv);
-  background:transparent;color:var(--txt);cursor:pointer}
-button:hover:not(:disabled){background:#2f3a47} button:disabled{opacity:.4;cursor:not-allowed}
-button.act{background:var(--adv);color:#10151a} button.urgent{border-color:var(--warn);animation:pulse 1s infinite}
-button.small{padding:8px;font-size:13px;margin-top:8px;border-color:var(--line)}
-@keyframes pulse{50%{box-shadow:0 0 0 6px #fa525233}}
-@media(prefers-reduced-motion:reduce){button.urgent{animation:none}}
-.big{font-size:26px;font-weight:700}
-.bar{height:10px;background:var(--bg);border-radius:5px;overflow:hidden;margin:10px 0 2px;position:relative}
-.bar i{display:block;height:100%;background:var(--adv);width:0;transition:width .4s,background .4s}
-.bar b{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--txt)}
-.hint{color:var(--mut);font-size:13px;margin:6px 0 0}
-label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin-top:8px}
-ul{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
-.stale{opacity:.45}
-table.truth{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
-table.truth td,table.truth th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;color:var(--mut)}
-table.truth tr.cur td{color:var(--txt);font-weight:600;background:#33373d}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#btnFlap">Ir para o comando do flap</a>
+<div id="anuncio" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="alerta" class="sr-only" role="alert" aria-atomic="true"></div>
 <div class="wrap">
   <header>
     <h1>Escoamento na asa · monitor HUMS</h1>
@@ -57,16 +22,29 @@ table.truth tr.cur td{color:var(--txt);font-weight:600;background:#33373d}
       <span class="pill" id="pFb"><span class="dot"></span><span>Firebase</span></span>
       <span class="pill" id="pBoard"><span class="dot"></span><span>Placa</span></span>
       <span class="pill" id="pCtrl"><span class="dot"></span><span>Controle</span></span>
+      <button class="small theme" id="btnTheme" type="button" aria-pressed="false">Tema claro</button>
+      <button class="small theme" id="btnFull" type="button" aria-pressed="false">Tela cheia</button>
     </div>
+    <details class="acc" id="acc">
+      <summary>Acessibilidade</summary>
+      <div class="acc-menu">
+      <label><input type="checkbox" id="chkPause"> Pausar a animação da asa</label>
+      <label><input type="checkbox" id="chkContrast"> Alto contraste</label>
+      <label><input type="checkbox" id="chkSound"> Som de alerta neste navegador (além do buzzer da placa)</label>
+      <p class="hint">Atalhos: <kbd>T</kbd> tema, <kbd>P</kbd> pausar, <kbd>A</kbd> abrir esta seção. Não há atalho para o flap, de propósito: ele move um atuador físico.</p>
+      </div>
+    </details>
   </header>
 
-  <div class="banner" id="banner" role="status" aria-live="polite">
+  <main>
+
+  <div class="banner" id="banner">
     <span id="bannerTxt">AGUARDANDO DADOS</span><small id="bannerSub"></small>
   </div>
 
   <div class="grid">
     <div>
-      <div class="card">
+      <div class="card wing">
         <canvas id="cv" width="900" height="420" aria-label="Simulação do escoamento sobre a asa com flap"></canvas>
         <p class="hint" id="wingHint"></p>
       </div>
@@ -85,7 +63,7 @@ table.truth tr.cur td{color:var(--txt);font-weight:600;background:#33373d}
     </div>
 
     <div>
-      <div class="card">
+      <div class="card cmd">
         <h2>Comando do flap</h2>
         <button id="btnFlap" disabled>Acionar flap</button>
         <p class="hint" id="flapHint">O flap só se move quando a pessoa operadora aciona.</p>
@@ -101,10 +79,10 @@ table.truth tr.cur td{color:var(--txt);font-weight:600;background:#33373d}
         </table>
       </div>
 
-      <div class="card">
+      <div class="card plate">
         <h2>Placa (via Firebase)</h2>
         <div class="big" id="bigConn">—</div>
-        <dl style="margin-top:8px">
+        <dl class="mt8">
           <dt>Último batimento</dt><dd id="bLast">—</dd>
           <dt>Wi-Fi (RSSI)</dt><dd id="bRssi">—</dd>
           <dt>Confirmação do comando</dt><dd id="bLat">—</dd>
@@ -114,320 +92,18 @@ table.truth tr.cur td{color:var(--txt);font-weight:600;background:#33373d}
         </dl>
       </div>
 
-      <div class="card">
+      <div class="card logc">
         <h2>Registro</h2>
         <ul id="log"></ul>
       </div>
     </div>
   </div>
+  </main>
 </div>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, onValue, set, get, query, orderByKey, startAt, serverTimestamp }
-  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { CONFIG } from "./config.js";
-
-// ------------------------------------------------------------ parâmetros da lógica
-const JANELA_MS     = 120000;  // faixa padrão = últimos 2 min de dados NORMAIS
-const MIN_AMOSTRAS  = 10;      // e pelo menos isso de amostras...
-const MIN_SPAN_MS   = 100000;  // ...cobrindo ~2 min, antes de decidir ("aprendendo padrão")
-const K_DESVIO      = 3;       // limite = média + K·desvio padrão
-const MARGEM_MIN    = { vib: 1.5, som: 4 };  // dB: margem mínima acima da média (evita faixa estreita demais)
-const HISTERESE_DB  = 1;       // para voltar à faixa: abaixo do limite − histerese
-const CONFIRMA      = 3;       // leituras seguidas (live a cada 2 s ≈ 6 s) para mudar de estado
-const RENOVA_MS     = 5000;    // o comando é renovado: a placa desliga tudo se ficar 20 s sem renovação
-const CTRL_VIVO_MS  = 12000;   // outro painel renovou há menos que isso = ele está no controle
-const PLACA_VIVA_MS = 30000;   // sem /status por mais que isso = placa offline
-
-const $ = id => document.getElementById(id);
-const fmt = (v, d = 1) => v == null || !isFinite(v) ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
-const hhmmss = t => new Date(t).toLocaleTimeString("pt-BR");
-const TAB = "dash-" + Math.random().toString(36).slice(2, 6);   // identifica este painel
-
-function log(msg) {
-  const li = document.createElement("li");
-  li.textContent = `${hhmmss(Date.now())}  ${msg}`;
-  $("log").prepend(li);
-  while ($("log").children.length > 10) $("log").lastChild.remove();
-}
-
-// ------------------------------------------------------------ Firebase
-const dev = `hums/${CONFIG.deviceId}`;
-const app = initializeApp(CONFIG.firebase);
-signInAnonymously(getAuth(app)).catch(() => {});   // exigido quando as regras do banco forem fechadas
-const db = getDatabase(app);
-
-let offset = 0;                                     // relógio do servidor = Date.now() + offset
-onValue(ref(db, ".info/serverTimeOffset"), s => offset = s.val() || 0);
-const agora = () => Date.now() + offset;
-
-let live = null, liveAt = 0, status = null, remoto = null;
-onValue(ref(db, `${dev}/status`), s => status = s.val());
-onValue(ref(db, `${dev}/cmd/atuadores`), s => remoto = s.val());
-onValue(ref(db, `${dev}/live`), s => {
-  live = s.val(); liveAt = Date.now();
-  if (live) amostra(live, false);
-}, e => log("Firebase: " + e.message));
-
-// ------------------------------------------------------------ faixa padrão (últimos 2 min de dados normais)
-// Medidas absolutas (independem da calibração da placa): vibração em dB re 1 g, ruído em dBFS.
-const vibDb = v => 20 * Math.log10(Math.max(v?.rms_g ?? 0, 1e-6));
-let janela = [];            // [{t, vib, som}]
-let ultimoTs = 0;
-let ultimoSom = null;       // som "limpo" mais recente (ignora quando o buzzer está tocando)
-
-function amostra(d, historico) {
-  if (!d?.ts) return;
-  if (!historico) {            // o histórico pode chegar depois do primeiro live: não filtra por ordem
-    if (d.ts <= ultimoTs) return;
-    ultimoTs = d.ts;
-  }
-  const som = d.som?.mudo ? ultimoSom : d.som?.dbfs;   // som contaminado pelo buzzer: mantém o último limpo
-  if (!d.som?.mudo && d.som?.dbfs != null) ultimoSom = d.som.dbfs;
-  const a = { t: d.ts, vib: vibDb(d.vib), som };
-  if (historico) { aprender(a); return; }
-  avaliar(a);
-}
-
-// Só aprende com dados normais: durante "fora da faixa" a janela CONGELA (não vira o novo normal).
-function aprender(a) {
-  if (a.som == null) return;
-  janela.push(a);
-  janela.sort((x, y) => x.t - y.t);
-  const ultimo = janela.at(-1).t;
-  janela = janela.filter(x => x.t >= ultimo - JANELA_MS);
-}
-
-function stats(campo) {
-  const v = janela.map(x => x[campo]);
-  const m = v.reduce((s, x) => s + x, 0) / v.length;
-  const sd = Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length);
-  return { media: m, desvio: sd, limite: m + Math.max(K_DESVIO * sd, MARGEM_MIN[campo]) };
-}
-
-function pronta() {
-  return janela.length >= MIN_AMOSTRAS && janela.at(-1).t - janela[0].t >= MIN_SPAN_MS;
-}
-
-// ------------------------------------------------------------ estado
-let fora = false, contaFora = 0, contaDentro = 0;
-let indice = 0, banda = null, atual = null;
-let flap = false;                 // comando do operador
-let enviadoEm = 0, confirmadoMs = null, esperando = false;
-
-function avaliar(a) {
-  atual = a;
-  if (!pronta()) { aprender(a); banda = janela.length ? { vib: stats("vib"), som: stats("som") } : null; decidir(); return; }
-  banda = { vib: stats("vib"), som: stats("som") };
-  const iv = (a.vib - banda.vib.media) / (banda.vib.limite - banda.vib.media);
-  const is = a.som == null ? 0 : (a.som - banda.som.media) / (banda.som.limite - banda.som.media);
-  indice = Math.max(iv, is);
-  const acima = a.vib > banda.vib.limite || (a.som != null && a.som > banda.som.limite);
-  const abaixo = a.vib < banda.vib.limite - HISTERESE_DB && (a.som == null || a.som < banda.som.limite - HISTERESE_DB);
-  if (!fora) {
-    contaFora = acima ? contaFora + 1 : 0;
-    if (contaFora >= CONFIRMA) { fora = true; contaFora = 0; log("Dados FORA da faixa padrão"); }
-  } else {
-    contaDentro = abaixo ? contaDentro + 1 : 0;
-    if (contaDentro >= CONFIRMA) { fora = false; contaDentro = 0; log("Dados de volta à faixa padrão"); }
-  }
-  // Só aprende amostras normais: congelada enquanto fora, e leituras acima do limite (mesmo antes de
-  // confirmar a mudança) nunca entram, para a perturbação não contaminar a faixa.
-  if (!fora && !acima) aprender(a);
-  decidir();
-}
-
-// A regra: turbulento = (dados fora da faixa) XOR (flap acionado); o alarme soa quando turbulento.
-const foraEfetivo = () => fora || $("chkForce").checked;
-const turbulento = () => pronta() && (foraEfetivo() !== flap);
-
-let alarmeAnt = null;
-function decidir() {
-  const al = turbulento();
-  if (al !== alarmeAnt) {
-    if (alarmeAnt !== null) log(al ? "TURBULÊNCIA: alarme ligado" : "Laminar: alarme desligado");
-    alarmeAnt = al;
-    enviar();
-  }
-}
-
-// ------------------------------------------------------------ controle (um painel por vez) e envio
-function souControlador() {
-  if (!remoto || remoto.origem === TAB) return true;
-  return agora() - (remoto.ts || 0) > CTRL_VIVO_MS;    // o outro painel parou de renovar
-}
-
-async function enviar(forcar = false) {
-  if ($("chkView").checked || (!souControlador() && !forcar)) return;
-  const cmd = { alarme: turbulento(), flap, ts: serverTimestamp(), origem: TAB,
-                fluxo: !pronta() ? "APRENDENDO" : turbulento() ? "TURBULENTO" : "LAMINAR" };
-  const mudou = !remoto || remoto.origem !== TAB || remoto.alarme !== cmd.alarme || remoto.flap !== cmd.flap;
-  if (mudou) { enviadoEm = Date.now(); esperando = true; }
-  try { await set(ref(db, `${dev}/cmd/atuadores`), cmd); }
-  catch (e) { log("Falha ao enviar comando: " + e.message); }
-}
-setInterval(() => enviar(), RENOVA_MS);     // renovação: prova para a placa que o painel está vivo
-
-$("btnFlap").onclick = () => {
-  flap = !flap;
-  log(flap ? "Operador: acionar flap" : "Operador: recolher flap");
-  decidir(); enviar();
-};
-$("btnTake").onclick = () => { log("Este painel assumiu o controle"); enviar(true); };
-$("chkForce").onchange = () => { log($("chkForce").checked ? "Teste: dados forçados fora da faixa" : "Teste encerrado"); decidir(); };
-
-// Ao abrir: carrega os últimos 2 min do histórico para a faixa já começar preenchida.
-// As chaves que o Firebase gera (push id) começam com o horário em base 64: filtrar pela chave dispensa
-// índice no banco e baixa só os 2 min (orderByChild sem índice baixaria o histórico inteiro).
-const PUSH = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
-function chaveDoHorario(ms) {
-  let s = "";
-  for (let i = 0; i < 8; i++) { s = PUSH[ms % 64] + s; ms = Math.floor(ms / 64); }
-  return s;
-}
-get(query(ref(db, `${dev}/history`), orderByKey(), startAt(chaveDoHorario(agora() - JANELA_MS)))).then(s => {
-  const h = Object.values(s.val() ?? {}).sort((a, b) => a.ts - b.ts);
-  h.forEach(d => amostra(d, true));
-  log(`Histórico: ${h.length} pontos dos últimos 2 min carregados`);
-}).catch(e => log("Histórico: " + e.message));
-
-// ------------------------------------------------------------ tela
-function pill(el, cls, text) { el.className = "pill " + cls; el.lastElementChild.textContent = text; }
-
-function render() {
-  const fresh = !!live && Date.now() - liveAt < 10000;
-  const age = liveAt ? Math.round((Date.now() - liveAt) / 1000) : null;
-  pill($("pFb"), fresh ? "on" : liveAt ? "warnp" : "off", fresh ? `Firebase · dados há ${age} s` : liveAt ? `Firebase · dados velhos (${age} s)` : "Firebase · sem dados");
-  const placaViva = status?.ts && agora() - status.ts < PLACA_VIVA_MS;
-  pill($("pBoard"), placaViva ? "on" : "off", placaViva ? `Placa ${CONFIG.deviceId} online` : "Placa offline");
-  const ctrl = souControlador();
-  pill($("pCtrl"), $("chkView").checked ? "warnp" : ctrl ? "on" : "warnp",
-       $("chkView").checked ? "Só visualização" : ctrl ? "Este painel no controle" : `Controle: ${remoto?.origem}`);
-  $("btnTake").hidden = ctrl || $("chkView").checked;
-
-  // confirmação: a placa repete em live.atuadores o que recebeu
-  const at = live?.atuadores;
-  const confirmado = at && at.controlador === "ok" && at.alarme_pedido === turbulento() && at.flap === flap;
-  if (esperando && confirmado) { esperando = false; confirmadoMs = Date.now() - enviadoEm; log(`Placa confirmou (${(confirmadoMs / 1000).toFixed(1)} s)`); }
-
-  const b = $("banner");
-  const tur = turbulento(), f = foraEfetivo();
-  if (!fresh && !$("chkForce").checked) { b.className = "banner"; $("bannerTxt").textContent = liveAt ? "SEM DADOS ATUAIS" : "AGUARDANDO DADOS"; $("bannerSub").textContent = "sem renovação, a placa desliga o alarme e recolhe o flap em 20 s"; }
-  else if (!pronta()) { b.className = "banner"; $("bannerTxt").textContent = "APRENDENDO PADRÃO"; $("bannerSub").textContent = `coletando 2 min de dados normais (${janela.length} amostras)`; }
-  else if (!tur) { b.className = "banner lam"; $("bannerTxt").textContent = "FLUXO LAMINAR"; $("bannerSub").textContent = f ? "flap acionado compensando a perturbação (sensores fora da faixa)" : "dentro da faixa padrão"; }
-  else { b.className = "banner tur"; $("bannerTxt").textContent = "FLUXO TURBULENTO"; $("bannerSub").textContent = f ? "dados fora da faixa: alarme acionado, acione o flap" : "flap acionado sem necessidade: alarme acionado, recolha o flap"; }
-
-  ["tt00", "tt10", "tt11", "tt01"].forEach(id => $(id).classList.remove("cur"));
-  if (pronta()) $(`tt${+f}${+flap}`).classList.add("cur");
-
-  $("sensors").classList.toggle("stale", !fresh);
-  $("vNow").textContent = atual ? `${fmt(atual.vib)} dB re 1 g · ${fmt(live?.vib?.rms_g, 4)} g` : "—";
-  $("sNow").textContent = atual?.som != null ? `${fmt(atual.som)} dBFS${live?.som?.mudo ? " (buzzer tocando: valor anterior)" : ""}` : "—";
-  $("vBand").textContent = banda ? `${fmt(banda.vib.media)} ± ${fmt(banda.vib.desvio)} · limite ${fmt(banda.vib.limite)}` : "—";
-  $("sBand").textContent = banda ? `${fmt(banda.som.media)} ± ${fmt(banda.som.desvio)} · limite ${fmt(banda.som.limite)}` : "—";
-  const span = janela.length > 1 ? (janela.at(-1).t - janela[0].t) / 1000 : 0;
-  $("win").textContent = `${janela.length} amostras · ${fmt(span, 0)} s${fora ? " · CONGELADA (dados fora)" : ""}`;
-  const bar = $("idxBar");
-  bar.style.width = Math.min(100, Math.max(0, indice) * 50) + "%";
-  bar.style.background = indice >= 1 ? "var(--warn)" : indice >= 0.7 ? "var(--cau)" : "var(--adv)";
-  $("idxTxt").textContent = `Índice: ${fmt(indice, 2)}× a distância média→limite (≥ 1,00 = fora da faixa, após ${CONFIRMA} leituras seguidas)`;
-
-  const btn = $("btnFlap");
-  btn.textContent = flap ? "Recolher flap" : "Acionar flap";
-  btn.disabled = !placaViva || !ctrl || $("chkView").checked;
-  btn.classList.toggle("act", flap);
-  btn.classList.toggle("urgent", tur && placaViva && ctrl);
-  $("flapHint").textContent = !placaViva ? "Placa offline: comando bloqueado." : !ctrl ? "Outro painel está no controle." :
-    esperando ? "Aguardando confirmação da placa…" : at?.flap === flap ? (flap ? "Flap acionado (confirmado pela placa)." : "Flap recolhido (confirmado pela placa).") : "—";
-
-  $("bigConn").textContent = placaViva ? "ONLINE" : "OFFLINE";
-  $("bigConn").style.color = placaViva ? "var(--ok)" : "var(--warn)";
-  $("bLast").textContent = status?.ts ? `${hhmmss(status.ts - offset)} (${Math.round((agora() - status.ts) / 1000)} s)` : "nunca";
-  $("bRssi").textContent = status?.rssi_dbm != null ? `${status.rssi_dbm} dBm` : "—";
-  $("bLat").textContent = esperando ? "aguardando…" : confirmadoMs != null ? `${fmt(confirmadoMs / 1000)} s` : "—";
-  $("bAlarm").textContent = !at ? "—" : at.alarme ? "SOANDO" : at.silenciado ? "silenciado no botão" : "desligado";
-  $("bFlap").textContent = !at ? "—" : `${at.flap ? "ACIONADO" : "recolhido"} (servo ${at.servo_graus}°)`;
-  $("bCtrl").textContent = !at ? "—" : at.controlador === "ok" ? `ok (${at.origem === TAB ? "este painel" : at.origem})` : at.controlador;
-  $("wingHint").textContent = `Ângulo do flap: ${fmt(flapAng * 180 / Math.PI, 0)}° · linhas de corrente ilustrativas (não é CFD)`;
-}
-
-// ------------------------------------------------------------ simulação visual (canvas)
-const cv = $("cv"), g = cv.getContext("2d");
-const W = cv.width, H = cv.height, CY = H / 2, X0 = 250, L = 400, HINGE = 0.72, FLAP_MAX = 28 * Math.PI / 180;
-const slow = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.25 : 1;
-let flapAng = 0, Tcur = 0;
-
-// perfil simétrico NACA 0015 + curvatura leve; x em fração da corda
-const half = x => 5 * 0.15 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4);
-const camber = x => 0.03 * 4 * x * (1 - x);
-const up = x => (half(x) + camber(x)) * L;   // dorso: altura acima da linha da corda
-const lo = x => (half(x) - camber(x)) * L;   // ventre: profundidade abaixo dela
-
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function newPart(init) {
-  return { x: init ? Math.random() * W : -10, px: 0, py: 0, first: true, side: Math.random() < 0.6 ? 1 : -1,
-    d0: 6 + Math.random() ** 1.8 * 130, p1: Math.random() * 6.28, p2: Math.random() * 6.28, v: 0.85 + Math.random() * 0.3 };
-}
-const parts = Array.from({ length: 150 }, () => newPart(true));
-
-function laneY(p, t) {
-  const xr = (p.x - X0) / L;
-  const xc = Math.min(1, Math.max(0, xr));
-  const fall = xr < 0 ? Math.exp(xr * 6) : xr > 1 ? Math.exp(-(xr - 1) * 4) : 1;
-  const h = (p.side > 0 ? up(xc) : lo(xc)) * fall;
-  let off = p.d0 + h * Math.exp(-p.d0 / 70);          // contorna a superfície, menos quanto mais longe
-  // turbulência: cresce para trás, mais forte no dorso, some longe da superfície
-  const ramp = smooth(0.25, 0.75, xr);
-  const A = Tcur * 30 * ramp * Math.exp(-p.d0 / 120) * (p.side > 0 ? 1 : 0.4);
-  off += A * (0.6 * Math.sin(xr * 23 + p.p1 + t * 9) + 0.4 * Math.sin(xr * 47 + p.p2 - t * 14))
-       + (Math.random() - 0.5) * Tcur * ramp * 7;
-  // flap defletido: o escoamento acompanha para baixo
-  const down = Math.min(Math.max(xr - HINGE, 0), 0.6) * L * Math.tan(flapAng) * Math.exp(-p.d0 / 90);
-  return CY - p.side * off + down;
-}
-
-function drawWing() {
-  const N = 40, hx = X0 + HINGE * L, hy = CY - camber(HINGE) * L;   // dobradiça na linha média
-  const edge = (a, b, f, sgn) => Array.from({ length: N + 1 }, (_, i) => { const x = a + (b - a) * i / N; return [X0 + x * L, CY - sgn * f(x)]; });
-  const poly = (u, l, fill, stroke) => {
-    g.beginPath(); u.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); l.reverse().forEach(p => g.lineTo(...p)); g.closePath();
-    g.fillStyle = fill; g.fill(); g.strokeStyle = stroke; g.lineWidth = 2; g.stroke();
-  };
-  poly(edge(0, HINGE, up, 1), edge(0, HINGE, lo, -1), "#3a3d42", "#9aa0a6");
-  const on = flapAng > 0.02;
-  g.save(); g.translate(hx, hy); g.rotate(flapAng); g.translate(-hx, -hy);
-  poly(edge(HINGE, 1, up, 1), edge(HINGE, 1, lo, -1), on ? "#35506b" : "#464a50", on ? "#4dabf7" : "#9aa0a6");
-  g.restore();
-  g.fillStyle = "#9aa0a6"; g.beginPath(); g.arc(hx, hy, 3, 0, 6.28); g.fill();
-}
-
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000) * slow, t = now / 1000 * slow; last = now;
-  // a exibição segue a regra (fora XOR flap): o flap baixado sem necessidade também perturba o fluxo
-  const target = turbulento() ? Math.min(1, 0.6 + Math.max(0, indice - 1) * 0.25) : 0;
-  Tcur += (target - Tcur) * Math.min(1, dt * 1.5);
-  flapAng += ((flap ? FLAP_MAX : 0) - flapAng) * Math.min(1, dt * 3);
-
-  g.fillStyle = "rgba(30,31,34,0.09)"; g.fillRect(0, 0, W, H);   // rastro das partículas
-  g.strokeStyle = `hsla(${205 - Tcur * 195},85%,62%,.85)`; g.lineWidth = 1.6;  // azul → laranja
-  for (const p of parts) {
-    const xr = (p.x - X0) / L;
-    p.x += 190 * p.v * dt * (1 - 0.35 * Tcur * smooth(0.3, 0.8, xr) * (p.side > 0 ? 1 : 0.3));
-    const y = laneY(p, t);
-    if (!p.first) { g.beginPath(); g.moveTo(p.px, p.py); g.lineTo(p.x, y); g.stroke(); }
-    p.px = p.x; p.py = y; p.first = false;
-    if (p.x > W + 10) Object.assign(p, newPart(false));
-  }
-  drawWing();
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-
-setInterval(render, 500);
-render();
-</script>
+<script type="module" src="theme.js"></script>
+<script type="module" src="a11y.js"></script>
+<script type="module" src="tela.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

@@ -13,6 +13,9 @@
 | T4 | Comando forjado em `cmd/` (ligar alarme ou flap) | Escrita em `cmd/` exige login e valida tipos (`alarme`/`flap` booleanos, `acao` só `tocar`/`parar`, tamanhos) | regras | emulador |
 | T5 | Painel some com o alarme ligado ou flap acionado | **Lease de 20 s na placa** (já existe no firmware): sem renovar `cmd/atuadores.ts`, desliga o alarme e recolhe o flap | `firmware/src/actuators.cpp` (PR #3) | não verificado aqui |
 | T6 | Segredo no repositório público | `gitleaks` no CI e no pre-commit; chave só em `dashboard/config.js` (ignorado) | `.github/`, `.pre-commit-config.yaml` | histórico: 0 ocorrências |
+| T10 | Script de terceiro (CDN) comprometido, ou XSS | SDK do Firebase **local** (`dashboard/vendor/firebase.js`, versão fixada e regenerável com `npm run vendor`; o CI confere que o arquivo é o build do fonte) e **CSP** restritiva: `script-src 'self'`, `style-src 'self'`, `connect-src` só Firebase. Sem handlers inline, `innerHTML` nem `eval` | `dashboard/index.html`, `app.js`, `style.css`, `vendor/` | no navegador: script inline, script externo e `fetch` externo são bloqueados; página e Firebase funcionam |
+| T8 | Amostra inválida (NaN, texto, absurdo) "ensina" um normal errado na janela de 2 min do dashboard ou esconde turbulência | `amostraValida()` descarta antes de entrar na janela; log "Amostra inválida descartada" (no máx. 1 por minuto) | `dashboard/validate.js` | 15 testes + 25 pontos reais aceitos |
+| T9 | Sem rastro de quem acionou o flap, assumiu o controle ou forçou o teste | Registro em `hums/<dev>/audit/<id>` (`flap_on`, `flap_off`, `assumir`, `teste_on`, `teste_off`) com `uid`, `origem` e horário do servidor. As regras só deixam **criar** (não alterar nem apagar) e exigem `uid` igual ao do login | `dashboard/index.html` (`auditar`) + regras | 5 casos no emulador |
 | T7 | Regras que quebram o que funciona | Testes contra dados reais da placa antes de publicar | `firebase/tests/real-data.test.mjs` | 8/8 |
 
 ## 2. Risco residual (importante)
@@ -25,6 +28,8 @@
   Não é o padrão porque o dashboard atual só faz login anônimo e **deixaria de comandar a placa**.
 - O flap **não** exige confirmação física na placa (o servo obedece ao comando). Foi uma ideia do plano (1.8) que não se aplica ao desenho atual; fica como decisão do grupo.
 - Conteúdo de `cmd/`, `live` etc. é dado não confiável. O dashboard deveria validar faixas antes de usar (plano 3.1, pendente).
+
+**Sobre a auditoria:** é "melhor esforço": falha de gravação nunca bloqueia nem atrasa o comando. Com login anônimo o `uid` identifica a sessão do navegador, não uma pessoa; só vira trilha de pessoa com o login de operador (plano 3.4). A placa registrada, por herdar a permissão de escrita do dispositivo, também conseguiria alterar `audit`. Para ler: Console Firebase, `hums/<dev>/audit`.
 
 ## 3. Ordem de implantação das regras (não pular)
 

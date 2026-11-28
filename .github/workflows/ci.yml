@@ -25,6 +25,14 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v4   # o emulador do Firebase precisa de Java
         with: { distribution: temurin, java-version: 21 }
+      - name: SDK do Firebase versionado confere com o código-fonte (cadeia de suprimentos)
+        working-directory: dashboard
+        run: |
+          npm ci --no-audit --no-fund
+          npm run vendor
+          git diff --exit-code vendor/firebase.js
+      - name: validação de dados do dashboard
+        run: node --test dashboard/tests/validate.test.mjs
       - name: regras do Firebase no emulador
         working-directory: firebase
         run: |

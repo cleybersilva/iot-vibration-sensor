@@ -1,0 +1,17 @@
+# Credenciais: NUNCA versionar (modelo em firmware/include/secrets.example.h)
+secrets.h
+.env
+*.env
+
+# Build / IDE
+.pio/
+.vscode/
+__pycache__/
+*.pyc
+.venv/
+
+# Dados de ensaio gerados pelas ferramentas
+*.jsonl
+fft_*.png
+fft_*.csv
+som_*.csv

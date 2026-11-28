@@ -1,0 +1,8 @@
+.pio
+.vscode
+tools/.venv/
+*.jsonl
+fft_*.png
+fft_*.csv
+som_*.csv
+include/secrets.h

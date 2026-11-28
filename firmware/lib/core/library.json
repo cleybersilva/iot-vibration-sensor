@@ -1,0 +1,7 @@
+{
+  "name": "core",
+  "version": "0.1.0",
+  "description": "Nucleo portavel do monitor HUMS: FFT, deteccao, corrente e diagnostico (sem Arduino)",
+  "frameworks": "*",
+  "platforms": "*"
+}

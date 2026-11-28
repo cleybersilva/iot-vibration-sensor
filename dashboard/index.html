@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://*.firebaseio.com; style-src 'self'; img-src 'self' data:; frame-src https://*.firebaseio.com; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="dark light">
-<title>Asa HUMS</title>
+<title>Atuador de flap para escoamento turbulento</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- Rodar: python -m http.server 8080 (nesta pasta) e abrir http://localhost:8080
      Toda a comunicação com a placa passa pelo Firebase: funciona de qualquer rede, também em https. -->
@@ -17,7 +17,7 @@
 <div id="alerta" class="sr-only" role="alert" aria-atomic="true"></div>
 <div class="wrap">
   <header>
-    <h1>Escoamento na asa · monitor HUMS</h1>
+    <h1>Atuador de flap para escoamento turbulento</h1>
     <div class="pills">
       <span class="pill" id="pFb"><span class="dot"></span><span>Firebase</span></span>
       <span class="pill" id="pBoard"><span class="dot"></span><span>Placa</span></span>
@@ -56,13 +56,12 @@
         <p class="hint" id="wingHint"></p>
       </div>
       <div class="card" id="sensors">
-        <h2>Sensores × referência fixa</h2>
+        <h2>Sensores × referência</h2>
         <dl>
           <dt>Vibração (RMS)</dt><dd id="vNow">—</dd>
           <dt>Vibração · referência</dt><dd id="vBand">—</dd>
           <dt>Ruído (nível)</dt><dd id="sNow">—</dd>
           <dt>Ruído · referência</dt><dd id="sBand">—</dd>
-          <dt>Referência</dt><dd id="win">—</dd>
         </dl>
         <div class="bar" aria-hidden="true"><i id="idxBar"></i><b></b></div>
         <p class="hint" id="idxTxt">Índice: —</p>

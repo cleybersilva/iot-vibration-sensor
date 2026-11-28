@@ -1,6 +1,6 @@
 <div align="center">
 
-# ✈️ IoT Vibration Sensor: atuador de flap com alarme de escoamento turbulento
+# ✈️ Atuador de flap para escoamento turbulento
 
 ### O sistema avisa o operador quando o escoamento sobre a asa fica turbulento, e o operador aciona o flap para regularizá-lo
 
@@ -20,7 +20,7 @@
 Este projeto é um **atuador de flap que sinaliza o surgimento de escoamento turbulento** para o operador. O ciclo é este:
 
 1. **Captação:** uma placa **RoboCore ESP32** mede **vibração** (acelerômetro) e **ruído** (microfone) e publica os sinais no **Firebase**.
-2. **Detecção:** o painel (dashboard) lê os sinais do Firebase, aprende o **padrão** do escoamento normal e percebe quando os dados saem desse padrão.
+2. **Detecção:** o painel (dashboard) lê os sinais do Firebase, compara com a **faixa padrão** do escoamento normal e percebe quando os dados saem dela.
 3. **Alarme:** ao detectar o **escoamento turbulento**, o painel liga o **alarme** (buzzer na placa).
 4. **Ação do operador:** a pessoa operadora **aciona o flap** (servo na placa) pelo painel.
 5. **Regularização:** com o flap acionado, o escoamento volta a ser exibido como **laminar** e o alarme se desliga.
@@ -65,16 +65,16 @@ O painel exibe **ESCOAMENTO LAMINAR** ou **ESCOAMENTO TURBULENTO** com uma regra
 
 A última linha existe de propósito: com o escoamento normal, o flap acionado é que perturba. O alarme volta a soar para lembrar o operador de **recolher o flap**.
 
-### O padrão é aprendido, não fixo
+### A faixa padrão
 
-- O painel junta os **últimos 2 minutos de dados normais** e calcula a faixa padrão de vibração e de ruído (mediana mais um múltiplo do desvio absoluto mediano, com margem mínima e máxima em dB). Picos isolados não alargam a faixa.
-- Enquanto não tem dados suficientes (10 amostras cobrindo cerca de 100 s), o painel mostra **APRENDENDO PADRÃO** e não decide nada.
-- Uma mudança só é confirmada após **2 leituras seguidas** fora (ou dentro) da faixa, para um esbarrão não virar alarme.
-- Enquanto está fora da faixa, o painel **congela o aprendizado**: a perturbação não vira o novo "normal".
+- A faixa padrão é uma **referência medida com dados normais da placa** e guardada no código do painel (constante `REFERENCIA` em `dashboard/app.js`): vibração normal de −44,8 dB re 1 g com limite em −38,8 dB; ruído normal de −18,2 dBFS com limite em −2,2 dBFS. Para ajustar, edite esses números.
+- Se a vibração **ou** o ruído passar do limite, os dados estão **fora do padrão**.
+- Uma mudança só é confirmada após **2 leituras seguidas** fora (ou dentro) da faixa, e para voltar ao normal o sinal precisa cair 1 dB abaixo do limite (histerese). Assim um esbarrão não vira alarme nem o estado fica oscilando.
+- As medidas são absolutas (vibração em dB re 1 g, ruído em dBFS): não dependem da calibração da placa.
 
 ### Passo a passo da operação
 
-1. Abra o painel e deixe o escoamento **normal** por cerca de 2 minutos (**APRENDENDO PADRÃO**, depois **ESCOAMENTO LAMINAR**).
+1. Abra o painel com o escoamento **normal**: ele mostra **ESCOAMENTO LAMINAR**.
 2. Surge a perturbação (no protótipo: um segundo celular vibrando, ou ruído contínuo perto do microfone). Os dados saem do padrão, o painel mostra **ESCOAMENTO TURBULENTO** e o **alarme soa** na placa.
 3. Clique em **Acionar flap**. A placa move o servo e o painel passa a mostrar **ESCOAMENTO LAMINAR**; o alarme se desliga.
 4. Cessada a perturbação, o painel avisa de novo (flap sem necessidade). Clique em **Recolher flap**.
@@ -106,7 +106,7 @@ flowchart LR
     end
     CLOUD -->|telemetria: live, history, spectrum, events| FB[(Firebase<br/>Realtime DB)]
     FB -->|lê cmd a cada 1 s| CLOUD
-    FB --> DASH[Dashboard<br/>aprende o padrão<br/>decide o escoamento]
+    FB --> DASH[Dashboard<br/>compara com a faixa padrão<br/>decide o escoamento]
     DASH -->|cmd/atuadores: alarme e flap| FB
     OP([Operador]) -->|aciona o flap| DASH
 ```
@@ -204,7 +204,7 @@ pio run -t upload
 pio device monitor
 ```
 
-Fixe a placa na superfície de teste (solta, ela "pula" e mede impacto em vez de vibração). **Toque curto** no botão reconhece um WARNING travado ou, com o alarme do painel soando, **silencia o buzzer** localmente; sem alarme ativo, troca a tela. **Segurar 3 s** calibra a referência da placa (opcional para o painel, que aprende o padrão sozinho).
+Fixe a placa na superfície de teste (solta, ela "pula" e mede impacto em vez de vibração). **Toque curto** no botão reconhece um WARNING travado ou, com o alarme do painel soando, **silencia o buzzer** localmente; sem alarme ativo, troca a tela. **Segurar 3 s** calibra a referência da placa (opcional: o painel usa a própria referência e não depende dessa calibração).
 
 ### Dashboard (o operador)
 

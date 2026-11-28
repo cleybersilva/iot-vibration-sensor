@@ -1,5 +1,5 @@
 // Dados sintéticos e utilitários dos testes e2e. Os horários são sempre relativos ao "agora" do teste,
-// para os dados não envelhecerem (o painel só aprende a faixa com amostras dos últimos 2 min).
+// para os dados não envelhecerem (o painel trata como "dado antigo" o que deixa de se renovar).
 import { readFileSync } from "node:fs";
 import { chaveDoHorario } from "../dados.js";
 
@@ -14,7 +14,7 @@ export const leitura = (ts, i = 0, extra = {}) => ({
   cor: { lvl: "NORMAL", a: 0.1, pct: 20, i2t_pct: 0 },
   ...extra,
 });
-// Leitura claramente fora da faixa aprendida (vibração -6 dB re 1 g contra ~ -46; ruído -5 dBFS contra ~ -25).
+// Leitura fora da faixa de referência: a vibração (-6 dB re 1 g) passa do limite de -38,8 dB. (O ruído de -5 dBFS fica dentro: o limite é -2,2.)
 export const anormal = ts => ({ ...leitura(ts), vib: { lvl: "WARNING", rms_g: 0.5, delta_db: 30, f_hz: 12, fs_hz: 810.5 }, som: { lvl: "WARNING", dbfs: -5, delta_db: 20, f_hz: 300 } });
 
 const CONFIG_PLACA = {
@@ -24,7 +24,7 @@ const CONFIG_PLACA = {
   cor: { nominal_a: 0.5, advisory_pct: 100, caution_pct: 120, instantaneo_pct: 180 },
 };
 
-// Estado inicial do banco simulado: histórico de 2+ min (a faixa padrão já nasce pronta), leitura atual, placa viva.
+// Estado inicial do banco simulado: histórico de 2+ min (alimenta os gráficos), leitura atual, placa viva.
 export function semente({ pontos = 14, passoS = 10, comEspectros = true, comEventos = true } = {}) {
   const agora = Date.now(), history = {};
   for (let i = pontos; i >= 1; i--) { const ts = agora - i * passoS * 1000; history[chaveDoHorario(ts) + "e2e"] = leitura(ts, i); }

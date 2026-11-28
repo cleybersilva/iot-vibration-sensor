@@ -216,7 +216,6 @@ function render() {
   $("sNow").textContent = atual?.som != null ? `${fmt(atual.som)} dBFS${live?.som?.mudo ? " (buzzer tocando: valor anterior)" : ""}` : "—";
   $("vBand").textContent = `normal ${fmt(banda.vib.media)} · limite ${fmt(banda.vib.limite)} dB`;
   $("sBand").textContent = `normal ${fmt(banda.som.media)} · limite ${fmt(banda.som.limite)} dBFS`;
-  $("win").textContent = "fixa no código (REFERENCIA em app.js)";
   const bar = $("idxBar");
   bar.style.width = Math.min(100, Math.max(0, indice) * 50) + "%";
   bar.style.background = indice >= 1 ? "var(--warn)" : indice >= 0.7 ? "var(--cau)" : "var(--adv)";

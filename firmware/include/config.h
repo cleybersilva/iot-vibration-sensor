@@ -10,7 +10,9 @@
 #define PIN_MIC        36   // sensor de som (áudio bruto, offset ~1,5 V)
 #define PIN_SLIDER     39   // potenciômetro deslizante = corrente simulada
 #define PIN_BUTTON     27
-#define PIN_RELAY      33
+#define PIN_RELAY      33   // conector RELAY SIGNAL: hoje ocupado pelo buzzer
+#define PIN_BUZZER     33   // buzzer passivo (piezo) no conector RELAY: SIGNAL + GND
+#define PIN_SERVO      25   // servo do flap no conector SERVO
 #define PIN_LED_R      19
 #define PIN_LED_G      23
 #define PIN_LED_B      18
@@ -77,5 +79,30 @@ static const int PIN_BAR[4] = {17, 16, 4, 13};
 #define CALIB_SECONDS    15      // duração da calibração (botão pressionado ≥ 3 s)
 #define LONG_PRESS_MS    3000
 #define LED_BRIGHTNESS   60      // 0..255
-#define RELAY_ENABLED    true    // relé fechado = máquina ligada; abre em WARNING
+#define RELAY_ENABLED    false   // D33 agora é do buzzer (relé fechado = máquina ligada; abriria em WARNING)
 #define RELAY_ACTIVE_HIGH true
+
+// ------------------------------------------------------------------ buzzer (acionado pelo operador via dashboard)
+#define BUZZER_ENABLED     true
+#define BUZZER_LEDC_CH     6       // canal PWM próprio (timer 3), separado do LED RGB (canais 0-2)
+#define BUZZER_F1_HZ       2000    // sirene de dois tons, perto da ressonância do piezo
+#define BUZZER_F2_HZ       2800
+#define BUZZER_STEP_MS     250     // troca de tom
+#define BUZZER_MAX_S       30      // duração máxima de um acionamento (segurança)
+#define BUZZER_DEFAULT_S   10
+#define BUZZER_MUTE_MIC_MS 500     // detecção de som suspensa enquanto toca e por este tempo depois
+#define CLOUD_CMD_MS       1000    // consulta de comandos no Firebase (cmd/buzzer)
+#define CLOUD_CMD_MAX_AGE_S 15     // comando mais velho que isso é ignorado (ex.: placa estava offline)
+
+// ------------------------------------------------------------------ atuadores do cenário da asa (comandados pelo dashboard)
+#define SERVO_LEDC_CH       4      // canal PWM 4 (timer 2): separado do LED (0-2) e do buzzer (6)
+#define SERVO_MIN_US        500    // pulso em 0°
+#define SERVO_MAX_US        2400   // pulso em 180°
+#define FLAP_RECOLHIDO_DEG  0
+#define FLAP_ACIONADO_DEG   40
+#define FLAP_VEL_DEG_S      60     // velocidade do flap (movimento suave, como um atuador real)
+#define ACT_LEASE_S         20     // sem renovação do dashboard por este tempo: alarme desliga e flap recolhe
+
+#if RELAY_ENABLED && BUZZER_ENABLED && (PIN_RELAY == PIN_BUZZER)
+#error "PIN_RELAY e PIN_BUZZER no mesmo pino: desligue um dos dois"
+#endif

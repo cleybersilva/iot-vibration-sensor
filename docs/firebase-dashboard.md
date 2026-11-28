@@ -77,6 +77,8 @@ Tudo fica sob `hums/<deviceId>/`. O `deviceId` vem do MAC da placa; a nossa é *
 | `events/<pushId>` | POST (acrescenta) | **na hora**, quando um nível muda | log de alarmes, calibrações e boots |
 | `baseline/vib`, `baseline/som` | PUT | ao calibrar e no boot | referência (assinatura "normal") de cada canal |
 | `config` | PUT | ao conectar | limites de alarme e parâmetros (para desenhar linhas de limite) |
+| `cmd/atuadores` | **o dashboard grava** | a cada 5 s (renovação) | estado desejado do alarme e do flap (§4.8) |
+| `cmd/buzzer` | **o dashboard grava** | quando o operador aciona | sirene manual por N segundos (§4.8) |
 
 **Timestamps:** todo `ts` é o **horário do servidor do Firebase** em milissegundos desde 1970 (`ServerValue.TIMESTAMP`), ou seja, o mesmo de `Date.now()`. `up_ms` / `up_s` é o tempo desde o boot da placa.
 
@@ -196,6 +198,25 @@ Mostra **como é o "normal"** de cada canal. `ts` = quando foi calibrado. `unida
 
 Use esses valores para **desenhar as linhas de limite** nos gráficos, em vez de fixar números no código do dashboard: os limites ainda vão ser ajustados nos experimentos.
 
+### 4.8 `cmd`: comandos do dashboard para a placa
+
+A placa lê `cmd/` a cada 1 s e **confirma** em `live` (não basta gravar: o dashboard deve esperar a confirmação).
+
+**`cmd/atuadores`**: estado desejado, renovado a cada 5 s pelo painel que está no controle:
+
+```json
+{ "alarme": true, "flap": false, "ts": {".sv":"timestamp"}, "origem": "dash-ab12", "fluxo": "TURBULENTO" }
+```
+
+- **Validade:** se o `ts` não mudar por **20 s** (painel fechado, sem rede), a placa considera o controlador perdido, **desliga o alarme e recolhe o flap**.
+- **Alarme:** o buzzer soa contínuo enquanto `alarme = true`. O botão da placa silencia localmente até o dashboard desligar e religar o alarme.
+- **Flap:** o servo (D25) vai a 40° (acionado) ou 0° (recolhido), a 60°/s.
+- Confirmação em `live.atuadores`: `{"alarme": soando, "alarme_pedido", "silenciado", "flap", "servo_graus", "controlador": "ok|perdido|nenhum", "origem"}`.
+
+**`cmd/buzzer`**: sirene manual: `{"acao":"tocar"|"parar","duracao_s":10,"id":"<único>","ts":{".sv":"timestamp"},"origem":"..."}`. Cada `id` é executado uma vez; comando com mais de 15 s é ignorado; máximo de 30 s. A placa responde com `executado_em` e `resultado` no próprio nó, e o estado em `live.buzzer`.
+
+**`live.som.mudo`**: `true` enquanto o buzzer toca (e por 0,5 s depois). Nesse período o microfone está ouvindo o próprio buzzer: **ignore o som** para não realimentar o alarme.
+
 ---
 
 ## 5. Decodificar o espectro (JavaScript)
@@ -265,7 +286,7 @@ Seguir a linha das **IHMs de alto desempenho** (norma ISA-101, usada em salas de
 - **As mesmas cores de nível em todo lugar** (§6.1), com texto ou ícone além da cor, porque nem todo mundo distingue cores.
 - **Mostrar sempre a "idade" dos dados e o estado da comunicação.** Um valor velho exibido como atual é pior que nenhum valor.
 - **O número que importa em destaque** (`delta_db` e o nível); os detalhes ficam um clique abaixo.
-- **Somente leitura nesta versão:** o dashboard **não envia comandos** para a placa (ver §9).
+- **Comandos só pelo Firebase** (`cmd/`, §4.8), sempre com confirmação da placa em `live`.
 
 ### 7.2 Telas
 

@@ -246,7 +246,10 @@ function render() {
 
 // ------------------------------------------------------------ simulação visual (canvas)
 const cv = $("cv"), g = cv.getContext("2d");
-const W = cv.width, H = cv.height, CY = H / 2, X0 = 250, L = 400, HINGE = 0.72, FLAP_MAX = 28 * Math.PI / 180;
+const W = cv.width, H = cv.height, CY = H / 2, X0 = 190, L = 520, HINGE = 0.72, FLAP_MAX = 28 * Math.PI / 180;
+// Nitidez em telas HiDPI: o desenho continua em coordenadas 900x420, só a resolução interna aumenta.
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+cv.width = W * DPR; cv.height = H * DPR; g.scale(DPR, DPR);
 const slow = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.25 : 1;
 let flapAng = 0, Tcur = 0;
 

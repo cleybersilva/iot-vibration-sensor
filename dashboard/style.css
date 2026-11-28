@@ -1,41 +1,78 @@
+/* Tema escuro é o padrão. O claro vem do sistema (prefers-color-scheme) ou da escolha manual (data-theme, theme.js).
+   O canvas da asa é um "instrumento": fica escuro nos dois temas (--cv). */
 :root{--bg:#1e1f22;--card:#2a2c30;--line:#3a3d42;--txt:#e8eaed;--mut:#9aa0a6;
-  --adv:#4dabf7;--cau:#fab005;--warn:#fa5252;--ok:#69db7c}
+  --adv:#4dabf7;--cau:#fab005;--warn:#fa5252;--ok:#69db7c;
+  --hov:#2f3a47;--hi:#33373d;--on-acc:#10151a;--cv:#1e1f22;color-scheme:dark}
+@media(prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){--bg:#f4f5f7;--card:#ffffff;--line:#d0d4da;--txt:#1c1f23;--mut:#5a6169;
+    --adv:#1864ab;--cau:#b25e00;--warn:#c92a2a;--ok:#237a35;--hov:#e8f1fb;--hi:#eef0f3;--on-acc:#ffffff;color-scheme:light}
+}
+:root[data-theme="light"]{--bg:#f4f5f7;--card:#ffffff;--line:#d0d4da;--txt:#1c1f23;--mut:#5a6169;
+  --adv:#1864ab;--cau:#b25e00;--warn:#c92a2a;--ok:#237a35;--hov:#e8f1fb;--hi:#eef0f3;--on-acc:#ffffff;color-scheme:light}
+@media(prefers-contrast:more){:root{--line:#8a9099;--mut:#c4c9cf}
+  :root[data-theme="light"]{--line:#5a6169;--mut:#3a4047}}
+
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,Segoe UI,sans-serif}
 .wrap{max-width:1180px;margin:0 auto;padding:12px 16px 32px}
+:focus-visible{outline:3px solid var(--adv);outline-offset:2px}
+
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
 h1{font-size:18px;margin:0;font-weight:600}
-.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mut)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);margin-right:6px}
 .on .dot{background:var(--ok)} .off .dot{background:var(--warn)} .warnp .dot{background:var(--cau)}
-.banner{border-radius:8px;padding:12px 16px;font-size:20px;font-weight:700;letter-spacing:.04em;
-  background:var(--card);border-left:8px solid var(--mut);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.banner small{font-size:13px;font-weight:400;color:var(--mut);letter-spacing:0;align-self:center}
-.banner.lam{border-color:var(--adv)} .banner.tur{border-color:var(--warn);background:#3a2426}
+
+/* Faixa de estado: texto + ícone de formato diferente + tom de fundo. Nunca só cor. */
+.banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:10px;padding:12px 16px;
+  font-size:20px;font-weight:700;letter-spacing:.04em;background:var(--card);border:1px solid var(--line);
+  transition:background .3s,border-color .3s}
+.banner::before{content:"";flex:none;width:18px;height:18px;border:2px solid var(--mut);border-radius:4px}  /* quadrado: sem estado */
+.banner small{margin-left:auto;font-size:13px;font-weight:400;color:var(--txt);letter-spacing:0}
+.banner.lam{border-color:var(--adv);background:color-mix(in srgb,var(--adv) 12%,var(--card))}
+.banner.lam::before{border:0;border-radius:50%;background:var(--adv)}                                        /* círculo: laminar */
+.banner.tur{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,var(--card))}
+.banner.tur::before{border:0;border-radius:0;background:var(--warn);clip-path:polygon(50% 0,100% 100%,0 100%)} /* triângulo: turbulento */
+
 .grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:12px;margin-top:12px}
-@media(max-width:860px){.grid{grid-template-columns:1fr}}
-.card{background:var(--card);border-radius:8px;padding:14px 16px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
 .card h2{font-size:13px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
-canvas{width:100%;height:auto;display:block;border-radius:6px;background:var(--bg)}
+canvas{width:100%;height:auto;display:block;border-radius:6px;background:var(--cv)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
 dt{color:var(--mut)} dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-button{font:inherit;font-weight:600;width:100%;padding:14px;border-radius:8px;border:2px solid var(--adv);
-  background:transparent;color:var(--txt);cursor:pointer}
-button:hover:not(:disabled){background:#2f3a47} button:disabled{opacity:.4;cursor:not-allowed}
-button.act{background:var(--adv);color:#10151a} button.urgent{border-color:var(--warn);animation:pulse 1s infinite}
-button.small{padding:8px;font-size:13px;margin-top:8px;border-color:var(--line)}
-@keyframes pulse{50%{box-shadow:0 0 0 6px #fa525233}}
-@media(prefers-reduced-motion:reduce){button.urgent{animation:none}}
+
+button{font:inherit;font-weight:600;width:100%;min-height:48px;padding:14px;border-radius:10px;border:2px solid var(--adv);
+  background:transparent;color:var(--txt);cursor:pointer;transition:background .2s,border-color .2s}
+button:hover:not(:disabled){background:var(--hov)} button:disabled{opacity:.45;cursor:not-allowed}
+button.act{background:var(--adv);color:var(--on-acc)} button.urgent{border-color:var(--warn);animation:pulse 1s infinite}
+button.small{min-height:44px;padding:8px;font-size:13px;margin-top:8px;border-color:var(--line)}
+button.theme{width:auto;margin:0;padding:6px 14px;min-height:36px;border-radius:999px}
+@keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--warn) 25%,transparent)}}
 .big{font-size:26px;font-weight:700}
-.bar{height:10px;background:var(--bg);border-radius:5px;overflow:hidden;margin:10px 0 2px;position:relative}
+.bar{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:5px;overflow:hidden;margin:10px 0 2px;position:relative}
 .bar i{display:block;height:100%;background:var(--adv);width:0;transition:width .4s,background .4s}
 .bar b{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--txt)}
 .hint{color:var(--mut);font-size:13px;margin:6px 0 0}
-label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin-top:8px}
+label{display:flex;gap:10px;align-items:center;min-height:44px;font-size:13px;color:var(--mut);margin-top:4px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--adv)}
 ul{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
 .stale{opacity:.45}
 table.truth{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
-table.truth td,table.truth th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;color:var(--mut)}
-table.truth tr.cur td{color:var(--txt);font-weight:600;background:#33373d}
+table.truth td,table.truth th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;color:var(--mut)}
+table.truth tr.cur td{color:var(--txt);font-weight:600;background:var(--hi)}
 .mt8{margin-top:8px}
+
+/* Celular: uma coluna; o comando do flap sobe para logo abaixo da asa e o estado fica sempre visível no topo. */
+@media(max-width:860px){
+  .grid{grid-template-columns:1fr;display:flex;flex-direction:column;gap:0}
+  .grid>div{display:contents}
+  .wing{order:1} .cmd{order:2} #sensors{order:3} .plate{order:4} .logc{order:5}
+  .banner{position:sticky;top:0;z-index:5;font-size:17px}
+  .banner small{margin-left:0;flex-basis:100%}
+  table.truth{display:block;overflow-x:auto}
+}
+@media(prefers-reduced-motion:reduce){
+  button.urgent{animation:none}
+  *{transition:none!important}
+}

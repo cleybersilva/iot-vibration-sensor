@@ -44,3 +44,15 @@ test("cmd: buzzer com ação inválida é rejeitado", () => assertFails(set(ref(
 test("cmd: buzzer válido passa", () => assertSucceeds(set(ref(db(PERSON), DEV + "/cmd/buzzer"), { acao: "tocar", duracao_s: 10, id: "abc", origem: "dash-ab12" })));
 test("cmd: a placa registra o resultado do buzzer", () => assertSucceeds(set(ref(db(BOARD), DEV + "/cmd/buzzer/resultado"), "ok")));
 test("cmd: pessoa comum ainda não escreve telemetria", () => assertFails(set(ref(db(PERSON), DEV + "/live"), validLive())));
+
+// ---- auditoria (só cria; uid não pode ser falsificado)
+const reg = (o = {}) => ({ ts: 1, acao: "flap_on", origem: "dash-ab12", uid: PERSON, ...o });
+test("audit: operador autenticado cria registro com o próprio uid", () => assertSucceeds(set(ref(db(PERSON), DEV + "/audit/r1"), reg())));
+test("audit: uid falsificado é rejeitado", () => assertFails(set(ref(db(PERSON), DEV + "/audit/r1"), reg({ uid: "outro" }))));
+test("audit: sem login não cria", () => assertFails(set(ref(db(), DEV + "/audit/r1"), reg())));
+test("audit: ação fora da lista é rejeitada", () => assertFails(set(ref(db(PERSON), DEV + "/audit/r1"), reg({ acao: "apagar_tudo" }))));
+test("audit: registro existente não pode ser alterado nem apagado", async () => {
+  await env.withSecurityRulesDisabled(async c => { await set(ref(c.database(), DEV + "/audit/r1"), reg()); });
+  await assertFails(set(ref(db(PERSON), DEV + "/audit/r1"), reg({ acao: "flap_off" })));
+  await assertFails(set(ref(db(PERSON), DEV + "/audit/r1"), null));
+});

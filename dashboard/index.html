@@ -125,9 +125,10 @@ table.truth tr.cur td{color:var(--txt);font-weight:600;background:#33373d}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, onValue, set, get, query, orderByKey, startAt, serverTimestamp }
+import { getDatabase, ref, onValue, set, push, get, query, orderByKey, startAt, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { CONFIG } from "./config.js";
+import { amostraValida } from "./validate.js";
 
 // ------------------------------------------------------------ parâmetros da lógica
 const JANELA_MS     = 120000;  // faixa padrão = últimos 2 min de dados NORMAIS
@@ -156,7 +157,8 @@ function log(msg) {
 // ------------------------------------------------------------ Firebase
 const dev = `hums/${CONFIG.deviceId}`;
 const app = initializeApp(CONFIG.firebase);
-signInAnonymously(getAuth(app)).catch(() => {});   // exigido quando as regras do banco forem fechadas
+const auth = getAuth(app);
+signInAnonymously(auth).catch(() => {});   // exigido quando as regras do banco forem fechadas
 const db = getDatabase(app);
 
 let offset = 0;                                     // relógio do servidor = Date.now() + offset
@@ -178,8 +180,12 @@ let janela = [];            // [{t, vib, som}]
 let ultimoTs = 0;
 let ultimoSom = null;       // som "limpo" mais recente (ignora quando o buzzer está tocando)
 
+let avisoInvalidoEm = 0;
 function amostra(d, historico) {
-  if (!d?.ts) return;
+  if (!amostraValida(d)) {     // NaN, texto ou valor fora da faixa física não entra na janela de aprendizado
+    if (d && Date.now() - avisoInvalidoEm > 60000) { avisoInvalidoEm = Date.now(); log("Amostra inválida descartada"); }
+    return;
+  }
   if (!historico) {            // o histórico pode chegar depois do primeiro live: não filtra por ordem
     if (d.ts <= ultimoTs) return;
     ultimoTs = d.ts;
@@ -253,6 +259,17 @@ function decidir() {
   }
 }
 
+// ------------------------------------------------------------ auditoria (quem fez o quê)
+// Só cria registros (as regras do banco impedem alterar ou apagar). Nunca bloqueia nem atrasa o comando.
+async function auditar(acao) {
+  try {
+    await auth.authStateReady();
+    const r = { ts: serverTimestamp(), acao, origem: TAB };
+    if (auth.currentUser) r.uid = auth.currentUser.uid;
+    await push(ref(db, `${dev}/audit`), r);
+  } catch (e) { /* falha de auditoria não pode afetar o controle */ }
+}
+
 // ------------------------------------------------------------ controle (um painel por vez) e envio
 function souControlador() {
   if (!remoto || remoto.origem === TAB) return true;
@@ -273,10 +290,11 @@ setInterval(() => enviar(), RENOVA_MS);     // renovação: prova para a placa q
 $("btnFlap").onclick = () => {
   flap = !flap;
   log(flap ? "Operador: acionar flap" : "Operador: recolher flap");
+  auditar(flap ? "flap_on" : "flap_off");
   decidir(); enviar();
 };
-$("btnTake").onclick = () => { log("Este painel assumiu o controle"); enviar(true); };
-$("chkForce").onchange = () => { log($("chkForce").checked ? "Teste: dados forçados fora da faixa" : "Teste encerrado"); decidir(); };
+$("btnTake").onclick = () => { log("Este painel assumiu o controle"); auditar("assumir"); enviar(true); };
+$("chkForce").onchange = () => { log($("chkForce").checked ? "Teste: dados forçados fora da faixa" : "Teste encerrado"); auditar($("chkForce").checked ? "teste_on" : "teste_off"); decidir(); };
 
 // Ao abrir: carrega os últimos 2 min do histórico para a faixa já começar preenchida.
 // As chaves que o Firebase gera (push id) começam com o horário em base 64: filtrar pela chave dispensa

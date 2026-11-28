@@ -54,6 +54,23 @@ Só apresentação: nenhuma mudança na lógica de decisão nem no envio de coma
 | 6.6 favicon e transições | **feito** (favicon SVG; transições desligadas com `prefers-reduced-motion`). Fonte do sistema mantida: a CSP não permite fonte externa |
 | Contraste | **medido**: texto ≥ 4,5:1 nos dois temas; o subtítulo do banner escuro estava em 4,3 e foi corrigido |
 
+## Status da Fase 7 (2026-11-28)
+
+Quase tudo em `a11y.js`, que só **observa** o DOM que o `app.js` já atualiza. Em `app.js` entrou 1 linha (pausa da animação).
+
+| Tarefa | Situação |
+|---|---|
+| 7.1 `aria-live` só quando o estado muda | **feito**: o banner deixou de ser região viva (reescrevia o texto a cada 500 ms). Há regiões próprias: `polite` para estado, placa e flap; `alert` para turbulência. Subtítulo, contagem de amostras e graus do servo não geram anúncio |
+| 7.2 descrição dinâmica do canvas | **feito**: `role="img"` e rótulo com o estado e o flap |
+| 7.3 ícones, formas e contraste | **feito**: formas no banner e nas pílulas, `aria-current` na tabela, alto contraste manual. Não há modo específico de daltonismo: o estado não depende de cor |
+| 7.4 teclado | **feito**: link "pular para o flap", `T` tema, `P` pausar, `A` painel. **Sem atalho para o flap, de propósito** (atuador físico) |
+| 7.5 movimento | **feito**: pausa da animação (WCAG 2.2.2), lembrada; começa pausada para quem pede menos movimento no sistema |
+| 7.6 alerta sonoro | **feito, opcional e desligado por padrão** (som no navegador, além do buzzer da placa) |
+| 7.7 i18n pt/en | **adiado**: os textos estão espalhados no `render()` do `app.js`; extrair é mudança grande no arquivo do grupo. Fazer junto com a modularização (Fase 5) |
+| 7.8 auditoria | **feito com axe-core**: 0 violações e 0 itens incompletos em 6 combinações (escuro, claro, alto contraste, celular). Corrigido: faltava `<main>`. Lighthouse não rodou |
+
+**Observação do teste (Fase 4.1):** o painel abre com `flap = recolhido`, mas a placa estava reportando `ACIONADO` no último `live`. Vale conferir no hardware o que acontece ao abrir um painel novo nessa situação.
+
 ## 1. Modelo de ameaças (resumo)
 
 O dashboard comanda um **atuador físico** (flap) e um alarme. Qualquer falha de segurança vira risco operacional, não só vazamento de dados.

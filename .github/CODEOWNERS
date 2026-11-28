@@ -1,0 +1,6 @@
+# Mudanças que afetam segurança exigem revisão do dono.
+*                              @cleybersilva
+/firmware/src/actuators.cpp    @cleybersilva
+/firebase/                     @cleybersilva
+/.github/                      @cleybersilva
+/docs/seguranca.md             @cleybersilva

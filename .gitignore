@@ -19,3 +19,7 @@ som_*.csv
 # Dashboard: chave do Firebase local
 dashboard/config.js
 .playwright-mcp/
+
+node_modules/
+*-debug.log
+firebase/firebase.json

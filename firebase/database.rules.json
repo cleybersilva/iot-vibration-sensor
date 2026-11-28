@@ -1,0 +1,81 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "admin": { ".read": false, ".write": false },
+    "hums": {
+      ".read": "auth != null",
+      "$device": {
+        ".write": "auth != null && root.child('admin/boards').child(auth.uid).val() === true",
+        "live": {
+          ".validate": "newData.hasChildren(['ts', 'nivel', 'vib', 'som', 'cor'])",
+          "ts": { ".validate": "newData.isNumber()" },
+          "nivel": { ".validate": "newData.isString() && newData.val().length <= 12" },
+          "diag": { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "vib": {
+            "delta_db": { ".validate": "newData.isNumber() && newData.val() >= -300 && newData.val() <= 300" },
+            "f_hz": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20000" },
+            "rms_g": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "causa": { ".validate": "newData.isString() && newData.val().length <= 40" }
+          },
+          "som": {
+            "delta_db": { ".validate": "newData.isNumber() && newData.val() >= -300 && newData.val() <= 300" },
+            "f_hz": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20000" },
+            "dbfs": { ".validate": "newData.isNumber() && newData.val() >= -300 && newData.val() <= 10" },
+            "causa": { ".validate": "newData.isString() && newData.val().length <= 40" }
+          },
+          "cor": {
+            "pct": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
+            "a": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "causa": { ".validate": "newData.isString() && newData.val().length <= 40" }
+          }
+        },
+        "status": {
+          "ts": { ".validate": "newData.isNumber()" },
+          "ip": { ".validate": "newData.isString() && newData.val().length <= 45" }
+        },
+        "spectrum": {
+          "$canal": {
+            ".validate": "newData.hasChildren(['ts', 'df', 'd'])",
+            "ts": { ".validate": "newData.isNumber()" },
+            "df": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 1000" },
+            "d": { ".validate": "newData.isString() && newData.val().length <= 2048 && newData.val().matches(/^[0-9a-f]*$/)" }
+          }
+        },
+        "history": {
+          ".indexOn": ["ts"],
+          "$id": { ".validate": "newData.hasChildren(['ts', 'nivel'])", "ts": { ".validate": "newData.isNumber()" } }
+        },
+        "events": {
+          ".indexOn": ["ts"],
+          "$id": {
+            ".validate": "newData.hasChildren(['ts', 'canal'])",
+            "ts": { ".validate": "newData.isNumber()" },
+            "causa": { ".validate": "newData.isString() && newData.val().length <= 40" }
+          }
+        },
+        "cmd": {
+          ".write": "auth != null",
+          "atuadores": {
+            ".validate": "newData.hasChildren(['alarme', 'flap', 'ts'])",
+            "alarme": { ".validate": "newData.isBoolean()" },
+            "flap": { ".validate": "newData.isBoolean()" },
+            "ts": { ".validate": "newData.isNumber()" },
+            "origem": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "fluxo": { ".validate": "newData.isString() && newData.val().length <= 14" }
+          },
+          "buzzer": {
+            "acao": { ".validate": "newData.isString() && (newData.val() === 'tocar' || newData.val() === 'parar')" },
+            "duracao_s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60" },
+            "id": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "origem": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "resultado": { ".validate": "newData.isString() && newData.val().length <= 60" }
+          }
+        },
+        "baseline": {},
+        "config": {},
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

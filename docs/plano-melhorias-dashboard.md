@@ -1,0 +1,182 @@
+# Plano de melhorias do dashboard (segurança primeiro)
+
+> Estimativas em horas de uma pessoa, já com testes da própria tarefa. Buffer de 20% no total.
+> Status: **planejado, nada implementado.** Origem: revisão do dashboard em 2026-11-28.
+
+## Status do Marco A (2026-11-28, revisado após o PR #3)
+
+O PR #3 (Lucas) mudou o canal de comando: o dashboard grava `cmd/atuadores` no Firebase e a placa obedece, com lease de 20 s. **Não há mais API HTTP na placa**, então a Fase 1 (HMAC, nonce, CORS, bloqueio por falhas) deixou de se aplicar e foi descartada. A segurança do comando passa a ser as **regras do Firebase** + login do operador. Ver `docs/seguranca.md`.
+
+| Tarefa | Situação |
+|---|---|
+| 0.1 modelo de ameaças | feito e reescrito para o canal Firebase (`docs/seguranca.md`) |
+| 0.2 rulesets, CODEOWNERS, secret scanning | CODEOWNERS feito; secret scanning e check obrigatório são **passo manual** |
+| 0.3 gitleaks | feito no CI e no pre-commit (CI ainda não rodou no GitHub) |
+| 0.4 restringir a chave | **passo manual** no Google Cloud |
+| 1.1 a 1.6 (POST, HMAC, CORS, bloqueio) | **descartadas**: sem API HTTP |
+| 1.7 dead-man switch | **já existe** no firmware do PR #3 (lease de 20 s) |
+| 1.8 flap com botão físico | **não se aplica** ao desenho atual; decisão do grupo |
+| 1.9 estado seguro no boot | tratado pelo firmware do PR #3 (`cmdPrimed`, controlador "nenhum") |
+| 2.1 a 2.3, 2.6 regras e testes | feito: 19 testes no emulador + 8 nós com dados reais, **incluindo `cmd/`** |
+| 2.4 App Check | **pendente** |
+| 2.5 limpeza do `history` | **pendente** |
+| 3.4 login de operador com lista `admin/operators` | **passa a ser prioridade**: é o que fecha o risco residual de `cmd/` |
+
+## 1. Modelo de ameaças (resumo)
+
+O dashboard comanda um **atuador físico** (flap) e um alarme. Qualquer falha de segurança vira risco operacional, não só vazamento de dados.
+
+| # | Ameaça | Hoje | Impacto |
+|---|---|---|---|
+| T1 | Página qualquer no navegador da rede dispara `GET /api/flap?on=1` (CSRF) | API sem autenticação e muda estado com GET | Atuação indevida |
+| T2 | Pessoa na mesma Wi-Fi chama a API direto ou repete um comando capturado (HTTP em texto puro) | sem token, sem anti-replay | Atuação indevida |
+| T3 | Firebase em modo de teste: qualquer um lê e **escreve** em `hums/` | regras abertas, expiram em 30 dias | Dados falsos fazem o dashboard ligar o alarme ou esconder turbulência real |
+| T4 | Dashboard confia cegamente nos dados do Firebase | sem validação de tipo e faixa | Valores absurdos, XSS por texto injetado, travamento |
+| T5 | Scripts de CDN sem SRI e sem CSP | Firebase SDK carregado de terceiro | Cadeia de suprimentos, XSS |
+| T6 | Navegador fecha ou cai com alarme ligado | placa mantém o estado | Alarme preso, ou flap fora do estado esperado |
+| T7 | Abuso de comandos (flood) na ESP32 | WebServer de thread única, sem limite | Placa trava e para de enviar telemetria |
+| T8 | Segredos no repositório público | chave em `config.js` ignorado; já houve quase vazamento via `.playwright-mcp` | Vazamento de chave/segredo |
+| T9 | Sem rastro de quem acionou o flap | só log local na tela | Sem auditoria |
+| T10 | Dependências e código sem varredura | nenhuma | Vulnerabilidades conhecidas |
+
+**Princípios:** negar por padrão, menor privilégio, falhar para estado seguro (alarme desliga/flap recolhe quando perde contato), confirmação física para ação de risco, nada de segredo no git.
+
+## 2. Decisões que precisam do grupo (antes da Fase 1)
+
+| Decisão | Opções | Recomendação |
+|---|---|---|
+| Canal de comando | A) LAN direto com HMAC; B) nó `cmd` no Firebase com login | **A agora**, B depois (resolve HTTPS e acesso remoto) |
+| Onde roda a API da placa | integrada ao firmware HUMS, ou segunda placa | Integrar ao HUMS (mesmo IP); sketch atual é só referência |
+| Papéis | só "operador", ou "visualizador" + "operador" | Dois papéis |
+| Hospedagem | só local, ou Firebase Hosting (HTTPS) | Local até o canal B existir |
+
+## 3. Fases e tarefas
+
+### Fase 0: Fundação de segurança do repositório (8 h)
+| ID | Tarefa | h | Pronto quando |
+|---|---|---|---|
+| 0.1 | Documentar o modelo de ameaças (seção 1) em `docs/seguranca.md` e revisar com o grupo | 3 | Aprovado pelo grupo |
+| 0.2 | Push protection e secret scanning no GitHub; CODEOWNERS; ruleset da `main` | 2 | Push com chave de teste é bloqueado |
+| 0.3 | `gitleaks` como pre-commit e no CI | 2 | Commit com padrão de chave falha |
+| 0.4 | Restringir a chave do Firebase (referrer HTTP e APIs permitidas) no Google Cloud | 1 | Chave não funciona fora dos domínios definidos |
+
+### Fase 1: Endurecer comandos da placa (24 h) · mitiga T1, T2, T6, T7
+| ID | Tarefa | h | Pronto quando |
+|---|---|---|---|
+| 1.1 | Comandos só por `POST`; `GET` mutante retorna 405 | 1 | `GET /api/flap?on=1` não muda estado |
+| 1.2 | Assinatura HMAC-SHA256 do comando com timestamp e contador (anti-replay) no firmware | 6 | Comando repetido ou antigo é recusado |
+| 1.3 | Assinar no navegador com WebCrypto; segredo digitado pelo operador e guardado só em `sessionStorage` | 4 | Segredo nunca vai para o git nem para o disco |
+| 1.4 | Segredo da placa em NVS (não em código); provisionamento documentado | 2 | Troca de segredo sem regravar firmware |
+| 1.5 | CORS restrito à origem do dashboard; remover `*` | 1 | Origem estranha recebe 403 |
+| 1.6 | Limite de taxa e bloqueio temporário após falhas de assinatura | 2 | 20 requisições inválidas bloqueiam por 60 s sem travar a telemetria |
+| 1.7 | Dead-man switch: alarme desliga e flap recolhe se não houver heartbeat válido por N s | 3 | Fechar o navegador em teste desliga o alarme |
+| 1.8 | Acionar flap exige confirmação no botão físico da placa (janela de 10 s) | 4 | Comando remoto sozinho não move o atuador |
+| 1.9 | Estado seguro no boot (alarme e flap desligados) e log de comandos recusados na serial | 1 | Reiniciar a placa não aciona nada |
+
+### Fase 2: Endurecer o Firebase (14 h) · mitiga T3
+| ID | Tarefa | h | Pronto quando |
+|---|---|---|---|
+| 2.1 | Habilitar login anônimo para a placa e login por e-mail para pessoas | 2 | Placa grava com token |
+| 2.2 | Regras: leitura só autenticada; escrita só do uid da placa; `.indexOn` em `ts` | 3 | Teste com emulador: usuário comum não escreve |
+| 2.3 | `.validate` por nó (tipos, faixas, tamanho máximo do espectro) | 3 | Payload malformado é rejeitado |
+| 2.4 | Firebase App Check (reCAPTCHA v3) no dashboard | 3 | Requisição sem token é recusada |
+| 2.5 | Limpeza de `history` com mais de 7 dias (Cloud Function agendada ou rotina manual documentada) | 2 | Banco não cresce sem limite |
+| 2.6 | Testes das regras com o Firebase Emulator no CI | 1 | CI falha se alguém abrir as regras |
+
+### Fase 3: Segurança do dashboard (16 h) · mitiga T4, T5, T9
+| ID | Tarefa | h | Pronto quando |
+|---|---|---|---|
+| 3.1 | Validar e limitar os dados do Firebase antes de usar (esquema e faixas; ignorar fora do padrão) | 3 | Valor absurdo não liga alarme nem quebra a tela |
+| 3.2 | Empacotar Firebase SDK localmente (npm), sem CDN | 3 | Nenhum script de terceiro em tempo de execução |
+| 3.3 | Content-Security-Policy restritiva (`default-src 'self'`, `connect-src` só Firebase e IP da placa) | 3 | Sem `unsafe-inline`; página funciona |
+| 3.4 | Login do operador (e-mail e senha) e papéis visualizador/operador; botão do flap só para operador | 5 | Visualizador não vê o botão e a regra do banco também bloqueia |
+| 3.5 | Trilha de auditoria: gravar no Firebase quem, quando e qual comando, com resultado | 2 | Cada acionamento aparece no log com uid e horário |
+
+### Fase 4: Robustez operacional (12 h) · mitiga T6
+| ID | Tarefa | h |
+|---|---|---|
+| 4.1 | Ao abrir, assumir o estado do flap informado pela placa (hoje assume "recolhido") | 2 |
+| 4.2 | Exigir 2 ou 3 leituras seguidas acima do limiar antes de ligar o alarme | 2 |
+| 4.3 | Retentativa com limite e erro destacado quando o comando falha | 2 |
+| 4.4 | Indicador de conexão do Firebase (`.info/connected`) separado de "placa parada" | 1 |
+| 4.5 | Detectar desvio de relógio comparando `live.ts` com a hora local | 1 |
+| 4.6 | Heartbeat do dashboard para a placa (alimenta o dead-man switch) | 2 |
+| 4.7 | Testes de falha: placa cai, rede cai, Firebase cai, dado velho | 2 |
+
+### Fase 5: Arquitetura (14 h)
+| ID | Tarefa | h |
+|---|---|---|
+| 5.1 | Migrar para Vite e dividir em módulos (`firebase`, `board`, `logic`, `simulation`, `ui`) | 6 |
+| 5.2 | Estado centralizado simples | 2 |
+| 5.3 | Tipos (JSDoc ou TypeScript) para o contrato do Firebase | 3 |
+| 5.4 | Separar a lógica de turbulência (pura, testável) da interface | 3 |
+
+### Fase 6: Visual e responsividade (26 h)
+| ID | Tarefa | h |
+|---|---|---|
+| 6.1 | Nova hierarquia: banner e botão do flap em destaque, sensores em segundo plano | 6 |
+| 6.2 | Canvas com `ResizeObserver` e `devicePixelRatio`; asa maior e legendas | 6 |
+| 6.3 | Linhas de corrente contínuas, vórtices e descolamento visíveis; efeito do flap | 8 |
+| 6.4 | Tema claro e escuro com alternância | 3 |
+| 6.5 | Layout mobile: banner e flap fixos, alvos de toque de 44 px | 2 |
+| 6.6 | Fonte, favicon, logotipo e transições de estado | 1 |
+
+### Fase 7: Acessibilidade e inclusão (14 h)
+| ID | Tarefa | h |
+|---|---|---|
+| 7.1 | `aria-live` atualizado só quando o estado muda | 1 |
+| 7.2 | Texto alternativo dinâmico do canvas | 1 |
+| 7.3 | Ícones e padrões além da cor; modo alto contraste e daltonismo | 3 |
+| 7.4 | Navegação por teclado, atalhos e foco visível | 2 |
+| 7.5 | Modo sem animação e botão de pausa | 2 |
+| 7.6 | Alerta sonoro opcional | 1 |
+| 7.7 | Textos separados para i18n (português e inglês) | 2 |
+| 7.8 | Auditoria axe e Lighthouse com correções | 2 |
+
+### Fase 8: Funcionalidades de diferencial (34 h)
+| ID | Tarefa | h |
+|---|---|---|
+| 8.1 | Tendências de 15 min a 7 dias com linhas de limite | 10 |
+| 8.2 | Linha do tempo de eventos e alarmes com filtros | 6 |
+| 8.3 | Espectros FFT e espectrograma (conforme `dashboard-ideia.md`) | 14 |
+| 8.4 | Painel de limiares somente leitura, vindo de `/config` | 4 |
+
+Opcionais (fora do total): relatório em PDF/CSV (4 h), notificações externas (6 h), replay de incidente (10 h), PWA (4 h), multi-placa (6 h).
+
+### Fase 9: Qualidade e DevSecOps (16 h) · mitiga T10
+| ID | Tarefa | h |
+|---|---|---|
+| 9.1 | Testes unitários da lógica (histerese, limiares, validação) com Vitest | 4 |
+| 9.2 | Testes ponta a ponta com Playwright usando a placa simulada | 5 |
+| 9.3 | CI no GitHub Actions: lint, testes, regras do Firebase, Lighthouse | 3 |
+| 9.4 | CodeQL, Dependabot e `npm audit` | 2 |
+| 9.5 | Runbook de segurança: rotação de segredo, resposta a incidente, como recuperar a placa | 2 |
+
+## 4. Resumo e ordem
+
+| Fase | Foco | h |
+|---|---|---|
+| 0 | Fundação do repositório | 8 |
+| 1 | Comandos da placa | 24 |
+| 2 | Firebase | 14 |
+| 3 | Dashboard seguro | 16 |
+| 4 | Robustez | 12 |
+| 5 | Arquitetura | 14 |
+| 6 | Visual e responsivo | 26 |
+| 7 | Acessibilidade | 14 |
+| 8 | Funcionalidades | 34 |
+| 9 | Qualidade e DevSecOps | 16 |
+| | **Subtotal** | **178** |
+| | **Com buffer de 20%** | **≈ 214** |
+
+**Ordem recomendada:** 0, 1, 2, 3, 4 (segurança e segurança operacional, ≈ 74 h) antes de qualquer melhoria visual. Em seguida 5, 9, 6, 7 e por fim 8. Dá para entregar valor em três marcos:
+- **Marco A (Fases 0 a 2, ≈ 46 h):** comandos e banco protegidos.
+- **Marco B (Fases 3 e 4, ≈ 28 h):** dashboard seguro e robusto.
+- **Marco C (Fases 5 a 9, ≈ 104 h):** profissionalização, visual, inclusão e funcionalidades.
+
+## 5. Riscos e dependências
+- Fase 1 depende de integrar a API ao firmware HUMS, ou de uma segunda placa (decisão da seção 2).
+- 1.8 exige definir qual botão físico da placa será usado para confirmar o flap.
+- 2.2 e 3.4 precisam de contas de e-mail das pessoas operadoras.
+- HTTPS no ESP32 foi descartado por custo de memória e certificados; o HMAC cobre integridade e anti-replay, mas **não** confidencialidade. Os comandos não são secretos, mas a rede local continua sendo uma fronteira de confiança.
+- Estimativas assumem uma pessoa e nenhum imprevisto de hardware.

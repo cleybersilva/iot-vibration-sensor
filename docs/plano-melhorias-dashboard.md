@@ -87,6 +87,25 @@ Em janelas baixas (< 620 px de altura) e no celular volta o layout com rolagem d
 
 **Bug da Fase 7 corrigido:** a pausa da animação, quando gravada, deixava a asa **vazia** ao recarregar (o `frame()` retornava sem desenhar). Agora, em pausa, a asa e o flap seguem desenhados e atualizados, só sem as partículas. Também: a pausa automática de quem pede "reduzir movimento" no sistema deixou de ser gravada como se fosse escolha da pessoa.
 
+## Status da Fase 8 (2026-11-28)
+
+Quatro abas novas, **somente leitura** (não escrevem no banco nem tocam a lógica de decisão). Cada aba só assina o Firebase enquanto está aberta. Sem biblioteca de gráficos: canvas próprio (`charts.js`), porque a CSP não permite CDN.
+
+| Tarefa | Situação |
+|---|---|
+| 8.1 Tendências | **feito**: 15 min, 1 h, 6 h e 24 h (atualização incremental a cada 15 s, só o que é novo); vibração e ruído em dB, desvio da referência com os limites lidos de `/config`, faixa de nível, marcas ▲ de eventos, lacunas quando a placa fica offline, leitura ao passar o mouse. **7 dias não foi oferecido**: baixaria ~21 MB por abertura (plano gratuito: 10 GB/mês); exige agregação no servidor |
+| 8.2 Eventos | **feito**: últimos 200, filtros (todos, alertas, atuadores, sistema), selos de nível com forma, contagem por nível. Inclui os canais novos do PR #3 (`flap`, `alarme`, `buzzer`) |
+| 8.3 Espectros | **feito**: espectro atual, pico máximo, picos ▼ com a frequência, picos da referência, interferência ODR×n no som, espectrograma de 5 min, pausar, zerar, PNG e CSV |
+| 8.4 Limiares e dispositivo | **feito**: conexão da placa, calibração (com aviso se > 7 dias) e limites, tudo somente leitura |
+
+**Segurança operacional:** se o fluxo virar TURBULENTO enquanto a pessoa olha outra aba **e este painel é o controlador**, a tela volta para o comando do flap (quem só observa não é interrompido).
+
+**Defeito encontrado nos testes e corrigido (da Fase 5):** a CSP bloqueava o long-polling do Firebase e o painel ficava sem dados quando o WebSocket falhava. Detalhes em `docs/seguranca.md`.
+
+**Acessibilidade das abas (axe-core):** 0 violações em 10 combinações (2 temas × 5 abas, com hover) e em 3 abas no celular. O axe achou e foi corrigido o contraste do botão de aba com o mouse em cima no tema escuro (4,4 para 5,3). Itens "incompletos" restantes: link de salto (fora de foco) e cabeçalho fixo da tabela de eventos.
+
+**Testes:** 25 unitários novos (`dashboard/tests/dados.test.mjs`) com dados reais da placa, incluindo as chaves de horário do Firebase e os harmônicos de interferência conferidos com a documentação.
+
 ## 1. Modelo de ameaças (resumo)
 
 O dashboard comanda um **atuador físico** (flap) e um alarme. Qualquer falha de segurança vira risco operacional, não só vazamento de dados.

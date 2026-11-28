@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "vendor": "esbuild vendor/src/entry.js --bundle --minify --format=esm --target=es2022 --legal-comments=eof --outfile=vendor/firebase.js",
-    "test": "node --test tests/validate.test.mjs"
+    "test": "node --test tests/validate.test.mjs tests/dados.test.mjs"
   },
   "devDependencies": { "esbuild": "0.24.2", "firebase": "10.14.1" }
 }

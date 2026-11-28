@@ -32,7 +32,7 @@ jobs:
           npm run vendor
           git diff --exit-code vendor/firebase.js
       - name: validação de dados do dashboard
-        run: node --test dashboard/tests/validate.test.mjs
+        run: node --test dashboard/tests/validate.test.mjs dashboard/tests/dados.test.mjs
       - name: regras do Firebase no emulador
         working-directory: firebase
         run: |

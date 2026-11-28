@@ -140,8 +140,6 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
   .wing{padding:8px 10px}
   .wing .hint{margin-top:4px}
   #sensors dl{grid-template-columns:auto 1fr auto 1fr;gap:2px 14px}
-  #sensors dl dt:last-of-type{grid-column:1}
-  #sensors dl dd:last-of-type{grid-column:2 / -1;text-align:left}
   .bar{margin:6px 0 2px}
 }
 

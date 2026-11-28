@@ -1,4 +1,4 @@
-// Valida uma amostra de /live ou /history ANTES de entrar na janela de aprendizado da faixa padrão.
+// Valida uma amostra de /live ou /history ANTES de ser comparada com a faixa padrão.
 // Dado fora da faixa física (NaN, texto, absurdo) é descartado: não pode "ensinar" um normal errado
 // nem esconder turbulência. Limites espelham firebase/database.rules.json.
 const num = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;

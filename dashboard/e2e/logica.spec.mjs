@@ -6,7 +6,7 @@ const CMD = `${DEV}/cmd/atuadores`;
 
 test("ciclo completo: laminar, turbulência liga o alarme, flap compensa, flap sem necessidade, recolher", async ({ page }) => {
   await abrir(page);
-  await expect(banner(page), "a faixa padrão nasce pronta pelo histórico de 2 min").toHaveText("ESCOAMENTO LAMINAR");
+  await expect(banner(page), "com dados normais o painel começa laminar").toHaveText("ESCOAMENTO LAMINAR");
 
   await enviarLeituras(page, anormal, 4);
   await expect(banner(page)).toHaveText("ESCOAMENTO TURBULENTO");
@@ -35,7 +35,7 @@ test("cada ação do operador gera um registro de auditoria com o uid", async ({
   expect(audit.every(a => a.uid === "uid-e2e" && a.origem.startsWith("dash-") && typeof a.ts === "number")).toBe(true);
 });
 
-test("amostras inválidas não ensinam um normal errado nem disparam alarme", async ({ page }) => {
+test("amostras inválidas são descartadas e não disparam alarme", async ({ page }) => {
   await abrir(page);
   await expect(banner(page)).toHaveText("ESCOAMENTO LAMINAR");
   const antes = (await escritas(page)).filter(e => e.path === CMD).length;

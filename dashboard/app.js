@@ -9,7 +9,7 @@ import { amostraValida } from "./validate.js";
 // É CONSTANTE: todo dado novo é comparado com ela. Acima do limite = fora da faixa.
 const REFERENCIA = {
   vib: { mediana: -44.8, limite: -38.8 },   // vibração, dB re 1 g  (−44,8 dB ≈ 0,0058 g)
-  som: { mediana: -18.2, limite: -8.2 },    // ruído, dBFS
+  som: { mediana: -18.2, limite: -2.2 },    // ruído, dBFS (limite = dobro da amplitude do anterior, −8,2 + 6 dB)
 };
 const HISTERESE_DB  = 1;       // para voltar à faixa: abaixo do limite − histerese
 const CONFIRMA      = 2;       // leituras seguidas fora (live a cada ~1-2 s) para mudar de estado

@@ -9,7 +9,7 @@
 ![Placa](https://img.shields.io/badge/Placa-RoboCore_ESP32-e11d48?style=for-the-badge)
 ![Firmware](https://img.shields.io/badge/Firmware-PlatformIO_%2B_Arduino-f97316?style=for-the-badge)
 ![Nuvem](https://img.shields.io/badge/Nuvem-Firebase_RTDB-f59e0b?style=for-the-badge)
-![Testes](https://img.shields.io/badge/Testes-128_passando-16a34a?style=for-the-badge)
+![Testes](https://img.shields.io/badge/Testes-144_passando-16a34a?style=for-the-badge)
 
 </div>
 
@@ -219,7 +219,7 @@ Siga o passo a passo da [seção 1](#1--como-funciona). Para mexer no painel e t
 ```bash
 cd dashboard
 npm ci
-npm run check        # 40 testes unitários + 44 testes e2e (placa simulada, sem rede e sem tocar o banco real)
+npm run check        # 40 testes unitários + 60 testes e2e (placa simulada, sem rede e sem tocar o banco real)
 ```
 
 ---
@@ -266,6 +266,8 @@ A placa grava a telemetria em `hums/<deviceId>/` via REST/HTTPS, numa tarefa pr�
 | **Eventos** | os últimos 200, com filtros |
 | **Espectros** | FFT atual, pico máximo, espectrograma de 5 min, exportação em PNG e CSV |
 | **Dispositivo** | conexão, calibração e limites de alarme (somente leitura) |
+
+**Cada seção tem um balão de ajuda** (ícone **i** no canto do cartão): ele explica o que a seção mostra e como usá-la, com avisos importantes em destaque. O botão **Sobre esta aba** explica a aba aberta. Abre com clique ou teclado, fecha com `Esc` e, no celular, vira um painel inferior. Exige um navegador com a Popover API (Chrome 114, Safari 17 e Firefox 125 ou mais novos); nos demais, o painel funciona igual, só sem os balões.
 
 Tem tema claro e escuro, modo de alto contraste, pausa da animação, modo tela cheia e navegação por teclado (veja a seção de segurança e qualidade).
 
@@ -329,7 +331,7 @@ Tem tema claro e escuro, modo de alto contraste, pausa da animação, modo tela 
 **Qualidade**
 
 - **Firmware:** 20 testes do núcleo no PC (`pio test -e native`).
-- **Painel:** 40 testes unitários e 44 testes e2e (layout em notebooks e celular, ciclo laminar/turbulento/alarme/flap, CSP, acessibilidade com axe-core), todos contra uma placa simulada.
+- **Painel:** 40 testes unitários e 60 testes e2e (layout em notebooks e celular, ciclo laminar/turbulento/alarme/flap, CSP, acessibilidade com axe-core), todos contra uma placa simulada.
 - **Regras do Firebase:** 24 testes no emulador, mais conferência com dados reais da placa.
 - **CI:** segredos, testes, e2e, auditoria de dependências e CodeQL.
 - **Acessibilidade:** leitor de tela (anúncios só quando o estado muda), teclado, tema claro e escuro, alto contraste, pausa da animação e estado que não depende só de cor.

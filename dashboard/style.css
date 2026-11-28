@@ -25,7 +25,7 @@ h1{font-size:18px;margin:0;font-weight:600}
 .on .dot{background:var(--ok)} .off .dot{background:var(--warn)} .warnp .dot{background:var(--cau)}
 
 /* Faixa de estado: texto + ícone de formato diferente + tom de fundo. Nunca só cor. */
-.banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:10px;padding:12px 16px;
+.banner{position:relative;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:10px;padding:12px 16px;
   font-size:20px;font-weight:700;letter-spacing:.04em;background:var(--card);border:1px solid var(--line);
   transition:background .3s,border-color .3s}
 .banner::before{content:"";flex:none;width:18px;height:18px;border:2px solid var(--mut);border-radius:4px}  /* quadrado: sem estado */
@@ -155,7 +155,8 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 
 /* ---- Fase 8: abas de análise ---- */
 [hidden]{display:none!important}
-.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:8px}
+.abas-linha{display:flex;align-items:flex-end;gap:8px;border-bottom:1px solid var(--line);margin-top:8px}
+.tabs{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0}
 .tab{width:auto;min-height:40px;padding:6px 16px;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;background:transparent;color:var(--mut);white-space:nowrap}
 .tab[aria-selected="true"]{color:var(--txt);border-bottom-color:var(--adv)}
 .tab:hover:not([aria-selected="true"]){background:var(--card)}
@@ -185,7 +186,62 @@ code{font-size:12px}
 .nv-WARNING::before{background:var(--warn);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
 @media(max-width:860px){.esp-grid,.esp-grid.tres{grid-template-columns:1fr}.graf{height:210px}}
 @media(min-width:1000px) and (min-height:620px){
-  .tabs{flex:none}
+  .abas-linha{flex:none}
   .painel{flex:1;min-height:0;overflow:auto}
 }
 .grid.painel{overflow:visible}
+
+/* ---- Balões de ajuda (ajuda.js): botão "i" em cada seção + balão na camada superior (Popover API) ---- */
+.tem-ajuda{position:relative}
+.tem-ajuda > h2{padding-right:38px}
+.banner:has(> .aj-btn){padding-right:52px}   /* não depende da classe tem-ajuda: o app.js reescreve banner.className */
+.aj-btn{position:absolute;top:8px;right:8px;z-index:2;width:28px;min-width:0;height:28px;min-height:0;padding:0;margin:0;border-radius:50%;
+  border:1px solid var(--line);background:var(--card);color:var(--mut);font:italic 700 16px/1 Georgia,"Times New Roman",serif;
+  display:grid;place-items:center;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .15s}
+.aj-btn::before{content:"";position:absolute;inset:-8px}                                   /* área de toque de 44 px */
+.aj-btn:hover:not(:disabled),.aj-btn.aberto{color:var(--on-acc);background:var(--adv);border-color:var(--adv)}
+.aj-btn.aj-inline{position:relative;top:auto;right:auto}   /* relative (não static): ancora o ::before da área de toque no botão */
+.banner .aj-btn{top:50%;transform:translateY(-50%)}
+.wing .aj-btn{background:rgb(30 31 34 / .8);color:#e8eaed;border-color:#5a5f66}               /* sobre o canvas escuro */
+.aj-btn.aj-abas{position:relative;top:auto;right:auto;width:auto;height:32px;padding:0 12px 0 6px;gap:6px;border-radius:999px;margin-bottom:5px;flex:none;
+  grid-auto-flow:column;font:600 13px/1 system-ui,Segoe UI,sans-serif}
+.aj-abas .aj-i{width:20px;height:20px;font-size:13px}
+.aj-i{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,var(--adv) 22%,var(--card));
+  color:var(--adv);font:italic 700 14px/1 Georgia,"Times New Roman",serif}
+.aj-i-grande{width:32px;height:32px;font-size:18px}
+.aj-abas:hover .aj-i,.aj-abas.aberto .aj-i{background:rgb(255 255 255 / .25);color:inherit}
+
+.aj{position:fixed;inset:auto;top:0;left:0;margin:0;padding:0;width:min(390px,calc(100vw - 20px));border:1px solid var(--line);border-radius:16px;
+  background:var(--card);color:var(--txt);overflow:visible;box-shadow:0 20px 50px rgb(0 0 0 / .38),0 2px 8px rgb(0 0 0 / .2);
+  opacity:0;transform:translateY(6px) scale(.97);transform-origin:var(--seta-x,50%) 0;transition:opacity .16s ease,transform .16s ease}
+.aj.aj-pos:popover-open{opacity:1;transform:none}
+.aj::before{content:"";position:absolute;top:-8px;left:calc(var(--seta-x,50%) - 7px);width:14px;height:14px;background:var(--card);
+  border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+.aj.aj-acima::before{top:auto;bottom:-8px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.aj.aj-acima{transform-origin:var(--seta-x,50%) 100%}
+.aj-cab{display:flex;align-items:center;gap:10px;padding:14px 14px 10px 16px}
+.aj-titulo{flex:1;margin:0;font-size:16px;font-weight:700;line-height:1.25}
+.aj-fechar{width:32px;min-width:0;height:32px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--line);background:transparent;
+  color:var(--mut);font-size:20px;line-height:1;display:grid;place-items:center;flex:none}
+.aj-fechar:hover{background:var(--hov);color:var(--txt)}
+.aj-corpo{padding:0 16px 16px;max-height:min(62vh,460px);overflow:auto;overscroll-behavior:contain}
+.aj-oque{margin:0 0 10px;font-size:14px;line-height:1.5}
+.aj-lista{display:grid;gap:7px;margin:0 0 12px;padding:0;list-style:none;font-size:13.5px;line-height:1.45;color:var(--txt)}
+.aj-lista li{position:relative;padding-left:16px}
+.aj-lista li::before{content:"";position:absolute;left:2px;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--adv)}
+.aj-lista strong{color:var(--adv);font-weight:700}
+.aj-atencao{display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.45;
+  background:color-mix(in srgb,var(--cau) 16%,var(--card))}
+.aj-atencao .aj-i{background:var(--cau);color:var(--on-acc);width:20px;height:20px;font:700 13px/1 system-ui,sans-serif;margin-top:1px}
+:root[data-contrast="more"] .aj{border-width:2px}
+
+/* Celular: o balão vira um painel inferior, mais fácil de ler e de fechar com o polegar */
+.aj.aj-folha{left:0;right:0;top:auto;bottom:0;width:100%;border-radius:20px 20px 0 0;border-bottom:0;transform:translateY(24px);transform-origin:50% 100%}
+.aj.aj-folha.aj-pos:popover-open{transform:none}
+.aj.aj-folha::before{display:none}
+.aj.aj-folha .aj-corpo{max-height:min(66vh,520px);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.aj::backdrop{background:transparent}
+.aj.aj-folha::backdrop{background:rgb(0 0 0 / .35)}
+@media(max-width:560px){.aj-abas .aj-txt{display:none}.aj-btn.aj-abas{padding:0 6px 0 6px}}
+@media(prefers-reduced-motion:reduce){.aj,.aj.aj-folha{transform:none;transition:none}}
+.aj-i-css::before{content:"i"}

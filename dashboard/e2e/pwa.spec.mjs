@@ -7,7 +7,7 @@ const APPS = [["painel", "/index.html", "/"], ["landing", "/landing/", "/landing
 for (const [nome, pagina, escopo] of APPS) {
   test.describe(nome, () => {
     test("manifest válido, com ícones 192, 512 e maskable que existem", async ({ page, request }) => {
-      await page.route(/vlibras\.gov\.br|cdn\.jsdelivr\.net/, r => r.abort());
+      await page.route(u => ["vlibras.gov.br", "cdn.jsdelivr.net"].includes(u.hostname), r => r.abort());
       await page.goto(pagina);
       const href = await page.locator('link[rel="manifest"]').getAttribute("href");
       const url = new URL(href, page.url()).href;
@@ -25,7 +25,7 @@ for (const [nome, pagina, escopo] of APPS) {
     });
 
     test("service worker registra no escopo certo e a CSP não reclama", async ({ page, context }) => {
-      await page.route(/vlibras\.gov\.br|cdn\.jsdelivr\.net/, r => r.abort());
+      await page.route(u => ["vlibras.gov.br", "cdn.jsdelivr.net"].includes(u.hostname), r => r.abort());
       await page.addInitScript(() => { window.__csp = []; document.addEventListener("securitypolicyviolation", e => window.__csp.push(e.violatedDirective + " <- " + e.blockedURI)); });
       await page.goto(pagina);
       const reg = await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return { escopo: new URL(r.scope).pathname, }; });
@@ -35,7 +35,7 @@ for (const [nome, pagina, escopo] of APPS) {
     });
 
     test("abre sem rede depois da primeira visita", async ({ page, context }) => {
-      await page.route(/vlibras\.gov\.br|cdn\.jsdelivr\.net/, r => r.abort());
+      await page.route(u => ["vlibras.gov.br", "cdn.jsdelivr.net"].includes(u.hostname), r => r.abort());
       await page.goto(pagina);
       await page.evaluate(() => navigator.serviceWorker.ready);
       await page.reload();                                   // a 2ª carga já passa pelo service worker e enche o cache

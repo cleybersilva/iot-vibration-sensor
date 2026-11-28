@@ -23,13 +23,16 @@
       <span class="pill" id="pBoard"><span class="dot"></span><span>Placa</span></span>
       <span class="pill" id="pCtrl"><span class="dot"></span><span>Controle</span></span>
       <button class="small theme" id="btnTheme" type="button" aria-pressed="false">Tema claro</button>
+      <button class="small theme" id="btnFull" type="button" aria-pressed="false">Tela cheia</button>
     </div>
     <details class="acc" id="acc">
       <summary>Acessibilidade</summary>
+      <div class="acc-menu">
       <label><input type="checkbox" id="chkPause"> Pausar a animação da asa</label>
       <label><input type="checkbox" id="chkContrast"> Alto contraste</label>
       <label><input type="checkbox" id="chkSound"> Som de alerta neste navegador (além do buzzer da placa)</label>
       <p class="hint">Atalhos: <kbd>T</kbd> tema, <kbd>P</kbd> pausar, <kbd>A</kbd> abrir esta seção. Não há atalho para o flap, de propósito: ele move um atuador físico.</p>
+      </div>
     </details>
   </header>
 
@@ -100,6 +103,7 @@
 
 <script type="module" src="theme.js"></script>
 <script type="module" src="a11y.js"></script>
+<script type="module" src="tela.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

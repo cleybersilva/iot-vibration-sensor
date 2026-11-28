@@ -40,6 +40,7 @@ button.act{background:var(--adv);color:#10151a} button.urgent{border-color:var(-
 .bar i{display:block;height:100%;background:var(--adv);width:0;transition:width .4s,background .4s}
 .bar b{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--txt)}
 .hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+input[type=password]{flex:1;min-width:0;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
 label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin-top:8px}
 ul{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
 .stale{opacity:.45}
@@ -83,6 +84,7 @@ ul{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--mut);font-var
         <h2>Comando do flap</h2>
         <button id="btnFlap" disabled>Acionar flap</button>
         <p class="hint" id="flapHint">O flap só se move quando a pessoa operadora aciona.</p>
+        <label>Segredo da placa <input type="password" id="secret" autocomplete="off" spellcheck="false" placeholder="só nesta aba"></label>
         <label><input type="checkbox" id="chkForce"> Forçar turbulência (teste)</label>
         <label><input type="checkbox" id="chkDemo"> Placa simulada (não envia à rede)</label>
       </div>
@@ -113,6 +115,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { CONFIG } from "./config.js";
+import { signCommand } from "./sign.js";
 
 const $ = id => document.getElementById(id);
 const BASE = `http://${CONFIG.boardIp}`;
@@ -166,17 +169,34 @@ function evaluate() {
 let board = { online: false, alarm: null, flap: null, lat: null, at: 0, rssi: null, err: "" };
 let fails = 0, busy = false;
 
-async function call(path) {
+// Estado da placa só é atualizado por respostas que o contêm (status e comandos), não pelo desafio.
+async function call(path, method = "GET") {
   const ctl = new AbortController();
   const to = setTimeout(() => ctl.abort(), 2000);
   const t0 = performance.now();
   try {
-    const r = await fetch(BASE + path, { signal: ctl.signal, cache: "no-store" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const j = await r.json();
-    board = { ...board, ...j, online: true, lat: Math.round(performance.now() - t0), at: Date.now(), err: "" };
+    const r = await fetch(BASE + path, { method, signal: ctl.signal, cache: "no-store" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erro || "HTTP " + r.status);
+    if ("flap" in j) board = { ...board, ...j, online: true, lat: Math.round(performance.now() - t0), at: Date.now(), err: "" };
     fails = 0;
+    return j;
   } finally { clearTimeout(to); }
+}
+
+// Segredo compartilhado com a placa: fica só no sessionStorage desta aba, nunca no código nem no git.
+const getSecret = () => { try { return sessionStorage.getItem("segredo") || ""; } catch { return ""; } };
+$("secret").value = getSecret();
+$("secret").oninput = e => { try { sessionStorage.setItem("segredo", e.target.value.trim()); } catch {} };
+
+// Desafio e resposta: a placa dá um nonce de uso único, assinamos "nonce|ação|valor" e enviamos por POST.
+async function cmd(name, on) {
+  if (!crypto.subtle) throw new Error("abra por http://localhost:8080 (contexto seguro)");
+  const secret = getSecret();
+  if (!secret) throw new Error("segredo da placa não informado");
+  const { n } = await call("/api/challenge");
+  const sig = await signCommand(secret, n, name, on);
+  await call(`/api/${name}?on=${+on}&n=${n}&sig=${sig}`, "POST");
 }
 
 async function poll() {
@@ -190,14 +210,23 @@ async function poll() {
 }
 
 // Idempotente: compara o desejado com o que a placa informa e só envia a diferença.
+// Flap pedido e "pend" na placa = aguardando o botão físico: não reenviar.
+let lastSyncErr = "";
 async function sync() {
-  if (!board.online || busy || $("chkDemo").checked) return;
+  if (!board.online || busy || $("chkDemo").checked || !getSecret()) return;
   busy = true;
   try {
-    if (board.alarm !== wantAlarm) { await call(`/api/alarm?on=${+wantAlarm}`); log(`Placa: alarme ${wantAlarm ? "ligado" : "desligado"}`); }
-    if (board.flap !== wantFlap) { await call(`/api/flap?on=${+wantFlap}`); log(`Placa: flap ${wantFlap ? "acionado" : "recolhido"}`); }
-  } catch (e) { log("Falha no comando: " + (e.name === "AbortError" ? "sem resposta" : e.message)); fails++; }
-  finally { busy = false; }
+    if (board.alarm !== wantAlarm) { await cmd("alarm", wantAlarm); log(`Placa: alarme ${wantAlarm ? "ligado" : "desligado"}`); }
+    if (board.flap !== wantFlap && !(wantFlap && board.pend)) {
+      await cmd("flap", wantFlap);
+      log(wantFlap ? "Placa: confirme o flap no botão físico (10 s)" : "Placa: flap recolhido");
+    }
+    lastSyncErr = "";
+  } catch (e) {
+    const m = e.name === "AbortError" ? "sem resposta" : e.message;
+    if (m !== lastSyncErr) log("Falha no comando: " + m);  // não repete a mesma falha a cada 2 s
+    lastSyncErr = m;
+  } finally { busy = false; }
 }
 
 $("btnFlap").onclick = () => {
@@ -234,10 +263,13 @@ function render(fresh) {
 
   const btn = $("btnFlap");
   btn.textContent = wantFlap ? "Recolher flap" : "Acionar flap";
-  btn.disabled = !board.online;
+  const hasSecret = !!getSecret();
+  btn.disabled = !board.online || (!demo && !hasSecret);
   btn.classList.toggle("act", wantFlap);
   btn.classList.toggle("urgent", turbulent && !wantFlap && board.online);
   $("flapHint").textContent = !board.online ? "Placa offline: comando bloqueado." :
+    !demo && !hasSecret ? "Informe o segredo da placa para comandar." :
+    wantFlap && board.pend ? "Aguardando você apertar o botão físico da placa (10 s)." :
     board.flap === wantFlap ? (wantFlap ? "Flap acionado (confirmado pela placa)." : "Flap recolhido (confirmado pela placa).") : "Aguardando confirmação da placa…";
 
   $("bigConn").textContent = board.online ? (demo ? "SIMULADA" : "ONLINE") : "OFFLINE";

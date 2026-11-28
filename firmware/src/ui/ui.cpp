@@ -95,7 +95,8 @@ static void drawResumo(const Model& m) {
   if (m.vib.level == Level::SemRef) snprintf(v, sizeof v, "%.3fg", m.vib.rms);
   else snprintf(v, sizeof v, "%+.1fdB", m.vib.deltaDb);
   row(13, "VIB", m.vib.level, v);
-  if (m.snd.level == Level::SemRef) snprintf(v, sizeof v, "%.0fdBFS", 20 * log10f(m.snd.rms > 1e-6f ? m.snd.rms : 1e-6f));
+  if (m.sndMuted) snprintf(v, sizeof v, "(buzzer)");  // detecção de som pausada
+  else if (m.snd.level == Level::SemRef) snprintf(v, sizeof v, "%.0fdBFS", 20 * log10f(m.snd.rms > 1e-6f ? m.snd.rms : 1e-6f));
   else snprintf(v, sizeof v, "%+.1fdB", m.snd.deltaDb);
   row(22, "SOM", m.snd.level, v);
   snprintf(v, sizeof v, "%.2fA %3.0f%%", m.cur.amps, m.cur.ratio * 100);
@@ -110,7 +111,15 @@ static void drawResumo(const Model& m) {
   // diagnóstico
   const bool alert = hums::severity(m.diag.overall) > 0;
   const bool latched = m.vib.latched || m.snd.latched || m.cur.latched;
-  const char* text = latched && (frame & 1) ? "BOTAO: RECONHECER" : m.diag.text;
+  char buz[22];
+  snprintf(buz, sizeof buz, "BUZZER %lus: BOTAO", (unsigned long)m.buzzerRemS);
+  const char* text = !(frame & 1)       ? (m.flap ? "FLAP ACIONADO" : m.diag.text)
+                     : m.alarmeAsa       ? "ALARME ASA: BOTAO"
+                     : m.buzzerOn        ? buz
+                     : latched           ? "BOTAO: RECONHECER"
+                     : m.ctrlPerdido     ? "SEM CONTROLADOR"
+                     : m.flap            ? "FLAP ACIONADO"
+                                         : m.diag.text;
   if (alert) oled.fillRect(0, 51, 128, 13, SSD1306_WHITE);
   else oled.drawRect(0, 51, 128, 13, SSD1306_WHITE);
   oled.setTextColor(alert ? SSD1306_BLACK : SSD1306_WHITE);
@@ -205,9 +214,12 @@ static void drawHold(uint32_t holdMs) {
 }
 
 bool uiBegin() {
-  pinMode(PIN_RELAY, OUTPUT);
+  if (RELAY_ENABLED) pinMode(PIN_RELAY, OUTPUT);
   for (int p : PIN_BAR) pinMode(p, OUTPUT);
-  for (int p : {PIN_LED_R, PIN_LED_G, PIN_LED_B}) ledcAttach(p, 5000, 8);
+  // canais fixos (0-2, timers 0-1): o buzzer muda a frequência do timer dele sem afetar o LED
+  ledcAttachChannel(PIN_LED_R, 5000, 8, 0);
+  ledcAttachChannel(PIN_LED_G, 5000, 8, 1);
+  ledcAttachChannel(PIN_LED_B, 5000, 8, 2);
   rgb(0, 0, 0);
   oledOk = oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
   if (oledOk) {

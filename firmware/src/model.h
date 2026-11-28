@@ -34,5 +34,11 @@ struct Model {
   CurrentView cur;
   hums::Diagnosis diag{hums::Level::SemRef, ""};
   uint32_t overruns = 0;
-  uint8_t net = 0;  // cloud::Net: 0 off, 1 sem Wi-Fi, 2 Wi-Fi, 3 Firebase ok, 4 erro
+  uint8_t net = 0;
+  bool sndMuted = false;     // detecção de som congelada (buzzer tocando)
+  bool buzzerOn = false;
+  bool alarmeAsa = false;    // alarme do cenário da asa soando (comandado pelo dashboard)
+  bool flap = false;
+  bool ctrlPerdido = false;  // dashboard parou de renovar o comando
+  uint32_t buzzerRemS = 0;  // cloud::Net: 0 off, 1 sem Wi-Fi, 2 Wi-Fi, 3 Firebase ok, 4 erro
 };

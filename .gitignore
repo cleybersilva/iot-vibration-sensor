@@ -15,3 +15,7 @@ __pycache__/
 fft_*.png
 fft_*.csv
 som_*.csv
+
+# Dashboard: chave do Firebase local
+dashboard/config.js
+.playwright-mcp/

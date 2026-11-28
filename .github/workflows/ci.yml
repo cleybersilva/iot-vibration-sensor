@@ -56,7 +56,7 @@ jobs:
         run: npx playwright test
       - name: relatório e rastros (só se falhar)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: relatorio-e2e
           path: |

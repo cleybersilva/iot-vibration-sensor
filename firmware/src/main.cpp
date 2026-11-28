@@ -23,6 +23,9 @@
 #include "detector.h"
 #include "diagnosis.h"
 #include "hal/analog.h"
+#include "actuators.h"
+#include "hal/buzzer.h"
+#include "hal/servo.h"
 #include "hal/mma8452.h"
 #include "hal/storage.h"
 #include "model.h"
@@ -203,19 +206,22 @@ static void micTask(void*) {
       calibStart = now;
       bb.reset(30);
     }
+    // Com o buzzer tocando, o microfone ouviria o próprio alarme: congela a detecção e a calibração do som.
+    const bool muted = buzzer::micMuted();
     if (calib) {
-      bb.add(s);
+      if (!muted) bb.add(s);
       if (now - calibStart >= CALIB_SECONDS * 1000UL) {
         calib = false;
         finishCalib("snd", "som", bb, sndDet, model.snd, 1e-5f, SND_CALIB_MAX_CV);
       }
-    } else {
+    } else if (!muted) {
       sndDet.update(s, dt);
     }
     if (amps >= 0) curMon.update(amps, dt);
 
     xSemaphoreTake(lock, portMAX_DELAY);
     fillChannel(model.snd, sndDet, s, fs);
+    model.sndMuted = muted;
     toPixels(sndAna, model.snd.spec, 0.5f, 60);
     memcpy(sndMagShared, sndAna.magnitude(), sizeof sndMagShared);
     sndSpecShared = s;
@@ -272,6 +278,9 @@ void setup() {
   Wire.begin(PIN_SDA, PIN_SCL);
   Wire.setClock(I2C_HZ);
   if (!uiBegin()) Serial.println("{\"erro\":\"OLED nao encontrado\"}");
+  buzzer::begin();  // depois do uiBegin: os canais PWM do LED já estão fixos
+  servo::begin();
+  act::begin();
 
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_MIC, ADC_11db);
@@ -334,6 +343,31 @@ void loop() {
   const float dt = (now - lastWin) / 1000.0f;
   lastWin = now;
 
+  // 3a. comandos pela serial (RF-57), para testar sem rede:  "buzzer 5"  |  "buzzer parar"
+  static String serLine;
+  while (Serial.available()) {
+    const char ch = Serial.read();
+    if (ch != '\n' && ch != '\r') {
+      if (serLine.length() < 64) serLine += ch;
+      continue;
+    }
+    serLine.trim();
+    if (serLine.startsWith("flap") || serLine.startsWith("alarme")) {
+      // teste sem dashboard: simula um controlador (vale ACT_LEASE_S, como um comando real)
+      static bool sf = false, sa = false;
+      const bool on = serLine.endsWith("1");
+      (serLine.startsWith("flap") ? sf : sa) = on;
+      act::command(sa, sf, String(millis()).c_str(), "serial", "teste");
+      Serial.printf("{\"cmd\":\"%s\",\"origem\":\"serial\"}\n", serLine.c_str());
+    } else if (serLine.startsWith("buzzer")) {
+      const String arg = serLine.substring(6);
+      if (arg.indexOf("parar") >= 0) buzzer::stop("serial");
+      else buzzer::play(arg.toInt(), "serial");
+      Serial.printf("{\"cmd\":\"%s\",\"origem\":\"serial\"}\n", serLine.c_str());
+    }
+    serLine = "";
+  }
+
   // 3. botão
   if (btnLong.exchange(false) && !calib) {
     calib = true;
@@ -349,7 +383,11 @@ void loop() {
     xSemaphoreTake(lock, portMAX_DELAY);
     const bool anyLatched = vibDet.latched() || model.snd.latched || model.cur.latched;
     xSemaphoreGive(lock);
-    if (anyLatched) {
+    if (act::buttonSilence()) {
+      // silenciou o alarme da asa (fica mudo até o dashboard desligar e religar o alarme)
+    } else if (buzzer::active()) {
+      buzzer::stop("botao");  // o botão físico manda: silencia o buzzer antes de qualquer outra coisa
+    } else if (anyLatched) {
       vibDet.ack();
       ackReq = true;
     } else {
@@ -377,6 +415,13 @@ void loop() {
   model.overruns = acc.overruns();
   model.diag = diagnose(model.vib.level, model.snd.level, model.cur.level);
   model.net = (uint8_t)cloud::status().net;
+  act::tick();
+  const act::State as = act::state();
+  model.alarmeAsa = as.alarmeSoando;
+  model.flap = as.flap;
+  model.ctrlPerdido = as.ctrl == act::Ctrl::Perdido;
+  model.buzzerOn = buzzer::active();
+  model.buzzerRemS = buzzer::remainingS();
   snap = model;
   static float sndMag[SND_N / 2];
   static Spectrum sndSpec;
@@ -409,6 +454,41 @@ void loop() {
   }
   first = false;
 
+  // atuadores da asa: flap, alarme e controlador viram eventos
+  static act::State prevAct;
+  {
+    const act::State a = act::state();
+    auto evt = [&](const char* canal, const char* de, const char* para, const char* causa) {
+      cloud::Event ev{};
+      ev.upMs = now;
+      snprintf(ev.canal, sizeof ev.canal, "%s", canal);
+      snprintf(ev.de, sizeof ev.de, "%s", de);
+      snprintf(ev.para, sizeof ev.para, "%s", para);
+      snprintf(ev.causa, sizeof ev.causa, "%s", causa);
+      cloud::pushEvent(ev);
+      Serial.printf("{\"evento\":\"%s\",\"de\":\"%s\",\"para\":\"%s\",\"causa\":\"%s\"}\n", canal, de, para, causa);
+    };
+    if (a.flap != prevAct.flap) evt("flap", prevAct.flap ? "ACIONADO" : "RECOLHIDO", a.flap ? "ACIONADO" : "RECOLHIDO", a.ctrl == act::Ctrl::Perdido ? "sem controlador" : a.origem);
+    if (a.alarmeSoando != prevAct.alarmeSoando) evt("alarme", prevAct.alarmeSoando ? "SOANDO" : "MUDO", a.alarmeSoando ? "SOANDO" : "MUDO", a.silenciado ? "botao" : a.fluxo);
+    if (a.ctrl != prevAct.ctrl) evt("controle", act::ctrlName(prevAct.ctrl), act::ctrlName(a.ctrl), a.origem);
+    prevAct = a;
+  }
+
+  // buzzer: acionamento/parada vira evento (quem acionou ou quem parou)
+  static bool prevBuz = false;
+  if (snap.buzzerOn != prevBuz) {
+    cloud::Event ev{};
+    ev.upMs = now;
+    snprintf(ev.canal, sizeof ev.canal, "buzzer");
+    snprintf(ev.de, sizeof ev.de, "%s", prevBuz ? "TOCANDO" : "PARADO");
+    snprintf(ev.para, sizeof ev.para, "%s", snap.buzzerOn ? "TOCANDO" : "PARADO");
+    buzzer::origin(ev.causa, sizeof ev.causa);
+    ev.valor = snap.buzzerRemS;
+    cloud::pushEvent(ev);
+    Serial.printf("{\"evento\":\"buzzer\",\"para\":\"%s\",\"causa\":\"%s\"}\n", ev.para, ev.causa);
+    prevBuz = snap.buzzerOn;
+  }
+
   // retrato para a nuvem (a tarefa da nuvem decide quando enviar)
   static cloud::Frame frame;
   frame.m = snap;
@@ -431,11 +511,14 @@ void loop() {
       "\"poll\":%lu,\"i2cerr\":%lu,\"causa\":\"%s\"},"
       "\"som\":{\"lvl\":\"%s\",\"rms\":%.5f,\"db\":%.2f,\"f\":%.0f,\"fs\":%.0f},"
       "\"cor\":{\"lvl\":\"%s\",\"A\":%.3f,\"pct\":%.0f,\"i2t\":%.0f},"
+      "\"buz\":{\"on\":%d,\"rest\":%lu,\"mudo\":%d},\"act\":{\"alarme\":%d,\"flap\":%d,\"servo\":%.0f,\"ctrl\":\"%s\"},"
       "\"net\":{\"st\":\"%s\",\"auth\":\"%s\",\"http\":%d,\"env\":%lu,\"falhas\":%lu,\"fila\":%lu}}\n",
       now, levelName(snap.diag.overall), snap.diag.text, levelName(snap.vib.level), s.rms, snap.vib.deltaDb,
       s.domFreq, s.domAmp, s.nPeaks, fs, acc.overruns(), acc.polled(), i2cErr, snap.vib.cause,
       levelName(snap.snd.level), snap.snd.rms, snap.snd.deltaDb, snap.snd.domFreq, snap.snd.fs,
-      levelName(snap.cur.level), snap.cur.amps, snap.cur.ratio * 100, snap.cur.heatPct, cloud::netName(ns.net),
+      levelName(snap.cur.level), snap.cur.amps, snap.cur.ratio * 100, snap.cur.heatPct, snap.buzzerOn,
+      (unsigned long)snap.buzzerRemS, snap.sndMuted, as.alarmeSoando, as.flap, as.servoGraus, act::ctrlName(as.ctrl),
+      cloud::netName(ns.net),
       ns.auth, ns.lastHttp, (unsigned long)ns.sent, (unsigned long)ns.failed, (unsigned long)ns.queued);
 
   if (SERIAL_SPECTRUM) {

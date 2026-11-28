@@ -25,8 +25,6 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v4   # o emulador do Firebase precisa de Java
         with: { distribution: temurin, java-version: 21 }
-      - name: assinatura dos comandos (dashboard)
-        run: node --test dashboard/tests/sign.test.mjs
       - name: regras do Firebase no emulador
         working-directory: firebase
         run: |

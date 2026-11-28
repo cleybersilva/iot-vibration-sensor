@@ -54,6 +54,24 @@
             "causa": { ".validate": "newData.isString() && newData.val().length <= 40" }
           }
         },
+        "cmd": {
+          ".write": "auth != null",
+          "atuadores": {
+            ".validate": "newData.hasChildren(['alarme', 'flap', 'ts'])",
+            "alarme": { ".validate": "newData.isBoolean()" },
+            "flap": { ".validate": "newData.isBoolean()" },
+            "ts": { ".validate": "newData.isNumber()" },
+            "origem": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "fluxo": { ".validate": "newData.isString() && newData.val().length <= 14" }
+          },
+          "buzzer": {
+            "acao": { ".validate": "newData.isString() && (newData.val() === 'tocar' || newData.val() === 'parar')" },
+            "duracao_s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60" },
+            "id": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "origem": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "resultado": { ".validate": "newData.isString() && newData.val().length <= 60" }
+          }
+        },
         "baseline": {},
         "config": {},
         "$other": { ".validate": false }

@@ -14,6 +14,8 @@
 #include "secrets.example.h"
 #endif
 #include "spectrum_codec.h"
+#include "hal/buzzer.h"
+#include "actuators.h"
 
 using hums::levelName;
 
@@ -42,6 +44,12 @@ bool authTried = false;
 uint32_t authRetryAt = 0;   // próxima tentativa de login permitida
 uint32_t backoffUntil = 0;  // após uma falha, espera antes de tentar de novo
 
+// comandos (cmd/buzzer)
+String lastCmdId;
+bool cmdPrimed = false;       // 1ª leitura após o boot só registra o id: não executa comando antigo
+int64_t serverOffsetMs = 0;   // hora do servidor ≈ millis() + offset
+bool haveServerTime = false;
+
 char body[2048];  // maior payload: espectro do som (1024 hex + cabeçalho)
 
 const char* kSv = "{\".sv\":\"timestamp\"}";  // ServerValue.TIMESTAMP do Firebase (ms desde 1970)
@@ -62,6 +70,34 @@ String jsonStr(const String& s, const char* key) {
   if (i < 0) return "";
   const int j = s.indexOf('"', i + 1);
   return j < 0 ? "" : s.substring(i + 1, j);
+}
+
+// Valor bruto de "chave": string sem aspas, ou número/bool como texto. "" se não existir.
+String jsonRaw(const String& s, const char* key) {
+  const String k = String("\"") + key + "\"";
+  int i = s.indexOf(k);
+  if (i < 0) return "";
+  i = s.indexOf(':', i + k.length());
+  if (i < 0) return "";
+  i++;
+  while (i < (int)s.length() && s[i] == ' ') i++;
+  if (i < (int)s.length() && s[i] == '"') {
+    const int j = s.indexOf('"', i + 1);
+    return j < 0 ? "" : s.substring(i + 1, j);
+  }
+  int j = i;
+  while (j < (int)s.length() && s[j] != ',' && s[j] != '}' && s[j] != ' ') j++;
+  return s.substring(i, j);
+}
+
+// Sub-objeto "chave":{...} (sem objetos aninhados dentro). "" se não existir.
+String jsonObj(const String& s, const char* key) {
+  const String k = String("\"") + key + "\"";
+  int i = s.indexOf(k);
+  if (i < 0) return "";
+  i = s.indexOf('{', i + k.length());
+  const int j = i < 0 ? -1 : s.indexOf('}', i);
+  return j < 0 ? "" : s.substring(i, j + 1);
 }
 
 void saveRefresh() {
@@ -154,6 +190,80 @@ int request(const char* method, const char* path, const char* payload, size_t le
   return code;
 }
 
+// GET em <db>/hums/<id>/<path>.json; corpo em `out`.
+int get(const char* path, String& out) {
+  String url = String(FIREBASE_DATABASE_URL) + "/hums/" + devId + "/" + path + ".json";
+  if (!idToken.isEmpty()) url += "?auth=" + idToken;
+  http.begin(tls, url);
+  http.setTimeout(8000);
+  const int code = http.GET();
+  out = code == 200 ? http.getString() : String();
+  http.end();
+  if (code != 200) {
+    backoffUntil = millis() + 5000;
+    xSemaphoreTake(mtx, portMAX_DELAY);
+    st.failed++;
+    st.lastHttp = code;
+    xSemaphoreGive(mtx);
+  }
+  return code;
+}
+
+// Hora do servidor: lê o ts que o próprio servidor carimbou no último /status.
+void syncServerTime() {
+  String s;
+  if (get("status/ts", s) != 200) return;
+  const int64_t ts = strtoll(s.c_str(), nullptr, 10);
+  if (ts > 1600000000000LL) {
+    serverOffsetMs = ts - (int64_t)millis();
+    haveServerTime = true;
+  }
+}
+
+// Comando do operador: {"acao":"tocar"|"parar","duracao_s":10,"id":"...","ts":<servidor>,"origem":"..."}
+// Executa cada id uma vez só; ignora o que já existia no boot e o que for mais velho que CLOUD_CMD_MAX_AGE_S.
+bool handleBuzzerCommand(const String& s) {
+  const String id = jsonRaw(s, "id");
+  if (!cmdPrimed) {
+    lastCmdId = id;
+    cmdPrimed = true;
+    return false;
+  }
+  if (id.isEmpty() || id == lastCmdId) return false;
+  lastCmdId = id;
+
+  const String acao = jsonRaw(s, "acao");
+  const int64_t ts = strtoll(jsonRaw(s, "ts").c_str(), nullptr, 10);
+  const char* resultado = "ok";
+  if (haveServerTime && ts > 0 && ((int64_t)millis() + serverOffsetMs) - ts > CLOUD_CMD_MAX_AGE_S * 1000LL) {
+    resultado = "expirado";
+  } else if (acao == "tocar") {
+    buzzer::play(jsonRaw(s, "duracao_s").toInt(), "dashboard");
+  } else if (acao == "parar") {
+    buzzer::stop("dashboard");
+  } else {
+    resultado = "acao invalida";
+  }
+  Serial.printf("{\"cmd\":\"buzzer\",\"acao\":\"%s\",\"id\":\"%s\",\"resultado\":\"%s\"}\n", acao.c_str(),
+                id.c_str(), resultado);
+  char b[96];
+  const int len = snprintf(b, sizeof b, "{\"executado_em\":%s,\"resultado\":\"%s\"}", "{\".sv\":\"timestamp\"}", resultado);
+  request("PATCH", "cmd/buzzer", b, len);
+  return true;
+}
+
+// Lê cmd/ inteiro (buzzer + atuadores) numa requisição só.
+bool pollCommands() {
+  String s;
+  if (get("cmd", s) != 200) return false;
+  const String a = jsonObj(s, "atuadores");
+  bool changed = false;
+  if (a.length())
+    changed = act::command(jsonRaw(a, "alarme") == "true", jsonRaw(a, "flap") == "true", jsonRaw(a, "ts").c_str(),
+                 jsonRaw(a, "origem").c_str(), jsonRaw(a, "fluxo").c_str());
+  return handleBuzzerCommand(jsonObj(s, "buzzer")) || changed;
+}
+
 // ------------------------------------------------------------------ payloads
 
 int liveJson(char* o, size_t cap, const Frame& f, bool full) {
@@ -167,8 +277,9 @@ int liveJson(char* o, size_t cap, const Frame& f, bool full) {
   if (full)
     n += snprintf(o + n, cap - n, ",\"fs_hz\":%.1f,\"travado\":%s,\"causa\":\"%s\",\"calibrando\":%s", f.vibFs,
                   m.vib.latched ? "true" : "false", m.vib.cause, m.vib.calibrating ? "true" : "false");
-  n += snprintf(o + n, cap - n, "},\"som\":{\"lvl\":\"%s\",\"dbfs\":%.1f,\"delta_db\":%.2f,\"f_hz\":%.0f",
-                levelName(m.snd.level), dbfs, m.snd.deltaDb, m.snd.domFreq);
+  // "mudo": o buzzer está tocando (ou acabou de tocar) e o microfone está ouvindo ele, não a máquina
+  n += snprintf(o + n, cap - n, "},\"som\":{\"lvl\":\"%s\",\"dbfs\":%.1f,\"delta_db\":%.2f,\"f_hz\":%.0f,\"mudo\":%s",
+                levelName(m.snd.level), dbfs, m.snd.deltaDb, m.snd.domFreq, m.sndMuted ? "true" : "false");
   if (full)
     n += snprintf(o + n, cap - n, ",\"travado\":%s,\"causa\":\"%s\",\"calibrando\":%s",
                   m.snd.latched ? "true" : "false", m.snd.cause, m.snd.calibrating ? "true" : "false");
@@ -177,7 +288,16 @@ int liveJson(char* o, size_t cap, const Frame& f, bool full) {
   if (full)
     n += snprintf(o + n, cap - n, ",\"travado\":%s,\"causa\":\"%s\"", m.cur.latched ? "true" : "false",
                   m.cur.cause);
-  n += snprintf(o + n, cap - n, "}}");
+  char who[12];
+  buzzer::origin(who, sizeof who);
+  n += snprintf(o + n, cap - n, "},\"buzzer\":{\"tocando\":%s,\"restante_s\":%lu,\"origem\":\"%s\"}",
+                buzzer::active() ? "true" : "false", (unsigned long)buzzer::remainingS(), who);
+  const act::State a = act::state();
+  n += snprintf(o + n, cap - n,
+                ",\"atuadores\":{\"alarme\":%s,\"alarme_pedido\":%s,\"silenciado\":%s,\"flap\":%s,"
+                "\"servo_graus\":%.0f,\"controlador\":\"%s\",\"origem\":\"%s\"}}",
+                a.alarmeSoando ? "true" : "false", a.alarmeDesejado ? "true" : "false", a.silenciado ? "true" : "false",
+                a.flap ? "true" : "false", a.servoGraus, act::ctrlName(a.ctrl), a.origem);
   return n;
 }
 
@@ -227,13 +347,49 @@ void wifiDiagnostics() {
   for (int i = 0; i < n; i++) {
     if (WiFi.SSID(i) != WIFI_SSID) continue;
     found = true;
-    Serial.printf("{\"cloud\":\"rede encontrada\",\"rssi\":%d,\"canal\":%d,\"seguranca\":%d}\n", WiFi.RSSI(i),
-                  WiFi.channel(i), (int)WiFi.encryptionType(i));
+    Serial.printf("{\"cloud\":\"rede encontrada\",\"rssi\":%d,\"canal\":%d,\"seguranca\":%d}\n", (int)WiFi.RSSI(i),
+                  (int)WiFi.channel(i), (int)WiFi.encryptionType(i));
   }
   if (!found)
     Serial.printf("{\"cloud\":\"rede '%s' NAO encontrada entre %d redes (o ESP32 so enxerga 2,4 GHz)\"}\n",
                   WIFI_SSID, n);
   WiFi.scanDelete();
+}
+
+// Ao conectar: memória para o TLS, DNS e acesso à internet. Detecta portal cativo (rede pública com
+// tela de login): o teste generate_204 só devolve 204 quando há internet de verdade.
+// Resolve o host do banco; se o DNS da rede falhar (visto em rede pública: devolvia 0.0.0.0),
+// troca para DNS públicos e tenta de novo.
+bool ensureDns(IPAddress& ip) {
+  String host = FIREBASE_DATABASE_URL;
+  host.replace("https://", "");
+  const int slash = host.indexOf('/');
+  if (slash >= 0) host = host.substring(0, slash);
+  if (WiFi.hostByName(host.c_str(), ip) && ip != IPAddress(0, 0, 0, 0)) return true;
+  Serial.println("{\"cloud\":\"DNS da rede falhou: usando 8.8.8.8 / 1.1.1.1\"}");
+  WiFi.setDNS(IPAddress(8, 8, 8, 8), IPAddress(1, 1, 1, 1));
+  return WiFi.hostByName(host.c_str(), ip) && ip != IPAddress(0, 0, 0, 0);
+}
+
+void internetDiagnostics() {
+  IPAddress ip;
+  const bool dns = ensureDns(ip);
+  WiFiClient plain;
+  HTTPClient h;
+  h.begin(plain, "http://connectivitycheck.gstatic.com/generate_204");
+  const char* keys[] = {"Location"};
+  h.collectHeaders(keys, 1);
+  h.setTimeout(5000);
+  const int code = h.GET();
+  const String loc = h.header("Location");
+  h.end();
+  const char* veredito = code == 204 ? "internet ok"
+                         : (code == 200 || code == 301 || code == 302 || code == 307) ? "PORTAL CATIVO (precisa login na rede)"
+                                                                                   : "sem internet";
+  Serial.printf("{\"cloud\":\"diagnostico\",\"heap_livre\":%u,\"maior_bloco\":%u,\"dns\":\"%s\","
+                "\"teste_204\":%d,\"redireciona\":\"%s\",\"veredito\":\"%s\"}\n",
+                (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), dns ? ip.toString().c_str() : "FALHOU",
+                code, loc.c_str(), veredito);
 }
 
 void task(void*) {
@@ -244,16 +400,32 @@ void task(void*) {
   tls.setInsecure();  // TODO: fixar o certificado raiz do Google (GTS Root R1/R4). Ver docs.
   http.setReuse(true);  // mantém a conexão TLS aberta entre envios (evita handshake a cada 2 s)
 
-  uint32_t tLive = 0, tSpec = 0, tHist = 0, tStat = 0;
+  uint32_t tLive = 0, tSpec = 0, tHist = 0, tStat = 0, tCmd = 0, tTime = 0;
   bool configSent = false;
+  uint32_t offlineSince = 0;
+  bool diagDone = false;
 
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(100));
     if (WiFi.status() != WL_CONNECTED) {
       setNet(Net::NoWifi);
       configSent = false;
+      // A reconexão automática do ESP32 desiste depois de algumas recusas seguidas (ex.: AUTH_EXPIRE em
+      // rede pública cheia). Sem Wi-Fi por 20 s, refaz a conexão do zero.
+      if (!offlineSince) offlineSince = millis();
+      if (millis() - offlineSince > 20000) {
+        Serial.println("{\"cloud\":\"wifi: refazendo a conexao\"}");
+        WiFi.disconnect();
+        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+        offlineSince = millis();
+      }
       continue;
     }
+    if (offlineSince != 0 || !diagDone) {
+      internetDiagnostics();
+      diagDone = true;
+    }
+    offlineSince = 0;
     xSemaphoreTake(mtx, portMAX_DELAY);
     st.rssi = WiFi.RSSI();
     if (st.net == Net::NoWifi || st.net == Net::Off) st.net = Net::Wifi;
@@ -267,6 +439,16 @@ void task(void*) {
       authenticate();
     }
     int len;
+
+    // 0. comando do operador (latência <= CLOUD_CMD_MS)
+    if (now - tCmd >= CLOUD_CMD_MS) {
+      tCmd = now;
+      if (pollCommands()) tLive = 0;  // publica o novo estado do buzzer logo
+    }
+    if (tStat && (tTime == 0 || now - tTime >= 60000)) {  // 1ª vez logo após o 1º /status
+      tTime = now;
+      syncServerTime();
+    }
 
     // 1. eventos (prioridade: mudanças de nível)
     Event e;

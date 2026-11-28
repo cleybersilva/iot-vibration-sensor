@@ -3,20 +3,24 @@
 > Estimativas em horas de uma pessoa, já com testes da própria tarefa. Buffer de 20% no total.
 > Status: **planejado, nada implementado.** Origem: revisão do dashboard em 2026-11-28.
 
-## Status do Marco A (2026-11-28)
+## Status do Marco A (2026-11-28, revisado após o PR #3)
 
-Implementado e testado no que dá para testar sem hardware. Detalhes e passos manuais em `docs/seguranca.md`.
+O PR #3 (Lucas) mudou o canal de comando: o dashboard grava `cmd/atuadores` no Firebase e a placa obedece, com lease de 20 s. **Não há mais API HTTP na placa**, então a Fase 1 (HMAC, nonce, CORS, bloqueio por falhas) deixou de se aplicar e foi descartada. A segurança do comando passa a ser as **regras do Firebase** + login do operador. Ver `docs/seguranca.md`.
 
 | Tarefa | Situação |
 |---|---|
-| 0.1 modelo de ameaças | feito (`docs/seguranca.md`) |
+| 0.1 modelo de ameaças | feito e reescrito para o canal Firebase (`docs/seguranca.md`) |
 | 0.2 rulesets, CODEOWNERS, secret scanning | CODEOWNERS feito; secret scanning e check obrigatório são **passo manual** |
 | 0.3 gitleaks | feito no CI e no pre-commit (CI ainda não rodou no GitHub) |
 | 0.4 restringir a chave | **passo manual** no Google Cloud |
-| 1.1 a 1.9 comandos da placa | escritos no `actuator_api.ino`; **não compilado nem testado em hardware**. Mudança: desafio e resposta com nonce de uso único no lugar de timestamp e contador, porque dispensa relógio na placa |
-| 2.1 a 2.3, 2.6 regras e testes | feito: 11 testes no emulador + dados reais da placa passam |
-| 2.4 App Check | **pendente** (não feito) |
-| 2.5 limpeza do `history` | **pendente** (não feito) |
+| 1.1 a 1.6 (POST, HMAC, CORS, bloqueio) | **descartadas**: sem API HTTP |
+| 1.7 dead-man switch | **já existe** no firmware do PR #3 (lease de 20 s) |
+| 1.8 flap com botão físico | **não se aplica** ao desenho atual; decisão do grupo |
+| 1.9 estado seguro no boot | tratado pelo firmware do PR #3 (`cmdPrimed`, controlador "nenhum") |
+| 2.1 a 2.3, 2.6 regras e testes | feito: 19 testes no emulador + 8 nós com dados reais, **incluindo `cmd/`** |
+| 2.4 App Check | **pendente** |
+| 2.5 limpeza do `history` | **pendente** |
+| 3.4 login de operador com lista `admin/operators` | **passa a ser prioridade**: é o que fecha o risco residual de `cmd/` |
 
 ## 1. Modelo de ameaças (resumo)
 

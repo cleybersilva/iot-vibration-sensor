@@ -137,7 +137,8 @@ Placa **RoboCore ESP32** (placa didática com sensores integrados).
 | Botão | D27 | toque curto: reconhecer / trocar tela · 3 s: calibrar |
 | LED RGB | R D19 · G D23 · B D18 | cor do nível |
 | Bar graph | D17 · D16 · D4 · D13 | severidade |
-| Relé | D33 | abre em WARNING (corte da máquina) |
+| Buzzer passivo | D33 (conector RELAY) | alarme do cenário da asa + sirene manual (o relé foi desativado: `RELAY_ENABLED`) |
+| Servo do flap | D25 (conector SERVO) | 0° recolhido · 40° acionado |
 
 ---
 
@@ -201,6 +202,13 @@ A placa grava em `hums/<deviceId>/` via REST/HTTPS, numa tarefa própria com fil
 | `history` | 10 s | pontos de tendência |
 | `events` | na hora | mudanças de nível, calibrações, boots |
 | `baseline/*`, `config` | ao calibrar / conectar | referência e limites |
+
+🛩️ **Dashboard da asa** ([`dashboard/`](dashboard/)): aprende a faixa padrão com os últimos 2 min de dados normais e exibe o escoamento: `turbulento = (dados fora da faixa) XOR (flap acionado)`. Quando turbulento, liga o alarme na placa; o operador corrige acionando o flap (servo). Tudo pelo Firebase (`cmd/atuadores`), com renovação a cada 5 s: se o painel sumir, a placa desliga o alarme e recolhe o flap em 20 s.
+
+```bash
+cd dashboard && cp config.example.js config.js   # preencher apiKey e databaseURL
+python3 -m http.server 8080                       # abrir http://localhost:8080
+```
 
 📘 **Contrato completo dos dados:** [`docs/firebase-dashboard.md`](docs/firebase-dashboard.md)
 🖥️ **Ideia do dashboard (wireframes, telas, tecnologia):** [`docs/dashboard-ideia.md`](docs/dashboard-ideia.md)

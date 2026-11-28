@@ -5,11 +5,12 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebas
 import { ref, get, set } from "firebase/database";
 
 const BOARD = "uid-placa", PERSON = "uid-pessoa", DEV = "hums/esp32-teste";
+const EMU = (process.env.FIREBASE_DATABASE_EMULATOR_HOST || "127.0.0.1:9000").split(":");  // definido pelo emulators:exec
 let env;
 const validLive = () => ({ ts: 1, nivel: "NORMAL", diag: "OK", vib: { delta_db: 0.5, f_hz: 12, rms_g: 0.01 }, som: { delta_db: 1, f_hz: 200, dbfs: -20 }, cor: { pct: 10, a: 0.1 } });
 
 before(async () => {
-  env = await initializeTestEnvironment({ projectId: "demo-hums", database: { rules: readFileSync("../firebase/database.rules.json", "utf8"), host: "127.0.0.1", port: 9000 } });
+  env = await initializeTestEnvironment({ projectId: "demo-hums", database: { rules: readFileSync("../firebase/database.rules.json", "utf8"), host: EMU[0], port: Number(EMU[1]) } });
 });
 after(() => env.cleanup());
 beforeEach(async () => {
@@ -32,3 +33,14 @@ test("ninguém altera a lista de placas", async () => {
   await assertFails(set(ref(db(PERSON), `admin/boards/${PERSON}`), true));
   await assertFails(set(ref(db(BOARD), `admin/boards/${BOARD}x`), true));
 });
+
+// ---- comandos do dashboard para a placa (cmd/), canal do PR #3
+const atu = (o = {}) => ({ alarme: true, flap: false, ts: 1, origem: "dash-ab12", fluxo: "TURBULENTO", ...o });
+test("cmd: sem login não comanda atuadores", () => assertFails(set(ref(db(), DEV + "/cmd/atuadores"), atu())));
+test("cmd: dashboard autenticado comanda atuadores", () => assertSucceeds(set(ref(db(PERSON), DEV + "/cmd/atuadores"), atu())));
+test("cmd: alarme que não é booleano é rejeitado", () => assertFails(set(ref(db(PERSON), DEV + "/cmd/atuadores"), atu({ alarme: "sim" }))));
+test("cmd: origem gigante é rejeitada", () => assertFails(set(ref(db(PERSON), DEV + "/cmd/atuadores"), atu({ origem: "x".repeat(200) }))));
+test("cmd: buzzer com ação inválida é rejeitado", () => assertFails(set(ref(db(PERSON), DEV + "/cmd/buzzer"), { acao: "explodir", id: "1" })));
+test("cmd: buzzer válido passa", () => assertSucceeds(set(ref(db(PERSON), DEV + "/cmd/buzzer"), { acao: "tocar", duracao_s: 10, id: "abc", origem: "dash-ab12" })));
+test("cmd: a placa registra o resultado do buzzer", () => assertSucceeds(set(ref(db(BOARD), DEV + "/cmd/buzzer/resultado"), "ok")));
+test("cmd: pessoa comum ainda não escreve telemetria", () => assertFails(set(ref(db(PERSON), DEV + "/live"), validLive())));

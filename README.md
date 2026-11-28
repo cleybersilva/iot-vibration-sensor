@@ -210,6 +210,8 @@ cd dashboard && cp config.example.js config.js   # preencher apiKey e databaseUR
 python3 -m http.server 8080                       # abrir http://localhost:8080
 ```
 
+> Código do painel: `dashboard/app.js` (lógica) e `style.css`; o `index.html` só monta a página e define a CSP. O SDK do Firebase está versionado em `dashboard/vendor/` (sem CDN); para atualizá-lo: `cd dashboard && npm ci && npm run vendor`.
+
 📘 **Contrato completo dos dados:** [`docs/firebase-dashboard.md`](docs/firebase-dashboard.md)
 🖥️ **Ideia do dashboard (wireframes, telas, tecnologia):** [`docs/dashboard-ideia.md`](docs/dashboard-ideia.md)
 

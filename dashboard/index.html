@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://*.firebaseio.com; style-src 'self'; img-src 'self' data:; frame-src https://*.firebaseio.com; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="dark light">
 <title>Asa HUMS</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -37,12 +37,19 @@
   </header>
 
   <main>
+    <nav class="tabs" role="tablist" aria-label="Seções do painel">
+      <button type="button" class="tab" role="tab" id="t-visao" aria-controls="p-visao" aria-selected="true">Visão geral</button>
+      <button type="button" class="tab" role="tab" id="t-tend" aria-controls="p-tend" aria-selected="false" tabindex="-1">Tendências</button>
+      <button type="button" class="tab" role="tab" id="t-ev" aria-controls="p-ev" aria-selected="false" tabindex="-1">Eventos</button>
+      <button type="button" class="tab" role="tab" id="t-esp" aria-controls="p-esp" aria-selected="false" tabindex="-1">Espectros</button>
+      <button type="button" class="tab" role="tab" id="t-disp" aria-controls="p-disp" aria-selected="false" tabindex="-1">Dispositivo</button>
+    </nav>
 
   <div class="banner" id="banner">
     <span id="bannerTxt">AGUARDANDO DADOS</span><small id="bannerSub"></small>
   </div>
 
-  <div class="grid">
+  <div class="grid painel" id="p-visao" role="tabpanel" aria-labelledby="t-visao">
     <div>
       <div class="card wing">
         <canvas id="cv" width="900" height="420" aria-label="Simulação do escoamento sobre a asa com flap"></canvas>
@@ -98,12 +105,93 @@
       </div>
     </div>
   </div>
+
+    <section class="painel" id="p-tend" role="tabpanel" aria-labelledby="t-tend" tabindex="0" hidden>
+      <div class="barra">
+        <div class="seg" role="group" aria-label="Período do gráfico">
+          <button type="button" class="chip" data-periodo="900000" aria-pressed="false">15 min</button>
+          <button type="button" class="chip" data-periodo="3600000" aria-pressed="false">1 h</button>
+          <button type="button" class="chip" data-periodo="21600000" aria-pressed="false">6 h</button>
+          <button type="button" class="chip" data-periodo="86400000" aria-pressed="false">24 h</button>
+        </div>
+        <span class="hint" id="tendInfo"></span>
+      </div>
+      <div class="card">
+        <h2>Nível medido (dB) · linha cheia = vibração, tracejada = ruído</h2>
+        <p class="leit" id="tendLeit" aria-hidden="true"></p>
+        <canvas class="graf" id="cvT1" role="img" aria-label="Nível medido no período"></canvas>
+        <p class="hint" id="tendRes1"></p>
+        <p class="hint">Faixa sob o gráfico: nível geral da placa (azul aviso, âmbar atenção, vermelho crítico). ▲ = mudança de nível. 7 dias não é oferecido: baixaria cerca de 21 MB por abertura.</p>
+      </div>
+      <div class="card">
+        <h2>Desvio da referência da placa (dB) e limites</h2>
+        <canvas class="graf" id="cvT2" role="img" aria-label="Desvio da referência"></canvas>
+        <p class="hint" id="tendRes2"></p>
+      </div>
+    </section>
+
+    <section class="painel" id="p-ev" role="tabpanel" aria-labelledby="t-ev" tabindex="0" hidden>
+      <div class="barra">
+        <label class="inline" for="evGrupo">Mostrar</label>
+        <select id="evGrupo">
+          <option value="todos">Todos os eventos</option>
+          <option value="alertas">Alertas (vibração, ruído, corrente, geral)</option>
+          <option value="atuadores">Atuadores (flap, alarme, buzzer)</option>
+          <option value="sistema">Sistema (boot, calibração)</option>
+        </select>
+        <span class="hint" id="evResumo"></span>
+      </div>
+      <div class="card tabela">
+        <table class="ev">
+          <caption class="sr-only">Eventos mais recentes, do mais novo para o mais antigo</caption>
+          <thead><tr><th scope="col">Hora</th><th scope="col">Canal</th><th scope="col">Mudança</th><th scope="col">Causa</th><th scope="col">Valor</th></tr></thead>
+          <tbody id="evCorpo"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="painel" id="p-esp" role="tabpanel" aria-labelledby="t-esp" tabindex="0" hidden>
+      <div class="barra">
+        <button type="button" class="chip" id="espPausa" aria-pressed="false">Pausar</button>
+        <button type="button" class="chip" id="espZerar">Zerar pico máximo</button>
+        <label class="chk"><input type="checkbox" id="espRef" checked> Picos da referência</label>
+        <label class="chk"><input type="checkbox" id="espInt" checked> Interferência (ODR×n) no som</label>
+      </div>
+      <div class="esp-grid">
+        <div class="card">
+          <h2>Vibração (dB re 1 g, 0 a 405 Hz)</h2>
+          <canvas class="graf" id="cvEspVib" role="img" aria-label="Espectro de vibração"></canvas>
+          <p class="hint" id="cvEspVibRes"></p>
+          <div class="barra"><button type="button" class="chip" id="espPng-vib">Baixar PNG</button><button type="button" class="chip" id="espCsv-vib">Baixar CSV</button></div>
+          <h2>Espectrograma (últimos 5 min)</h2>
+          <canvas class="graf baixo" id="cvHeatVib" role="img" aria-label="Espectrograma da vibração: frequência na vertical, tempo na horizontal, mais claro é mais forte"></canvas>
+        </div>
+        <div class="card">
+          <h2>Som (dBFS, 0 a 4000 Hz)</h2>
+          <canvas class="graf" id="cvEspSom" role="img" aria-label="Espectro de som"></canvas>
+          <p class="hint" id="cvEspSomRes"></p>
+          <div class="barra"><button type="button" class="chip" id="espPng-som">Baixar PNG</button><button type="button" class="chip" id="espCsv-som">Baixar CSV</button></div>
+          <h2>Espectrograma (últimos 5 min)</h2>
+          <canvas class="graf baixo" id="cvHeatSom" role="img" aria-label="Espectrograma do som: frequência na vertical, tempo na horizontal, mais claro é mais forte"></canvas>
+        </div>
+      </div>
+      <p class="hint">Linha cheia = atual · tracejada cinza = pico máximo desde que a aba abriu · ▼ = picos · pontilhado azul = picos da referência calibrada · pontilhado cinza = interferência elétrica conhecida (harmônicos da taxa do acelerômetro). O banco não guarda espectros: o espectrograma começa vazio e enche enquanto a aba está aberta.</p>
+    </section>
+
+    <section class="painel" id="p-disp" role="tabpanel" aria-labelledby="t-disp" tabindex="0" hidden>
+      <div class="esp-grid tres">
+        <div class="card"><h2>Conexão da placa</h2><dl id="dispStatus"></dl></div>
+        <div class="card"><h2>Referência (calibração)</h2><div id="dispBase"></div></div>
+        <div class="card"><h2>Limites de alarme (somente leitura)</h2><dl id="dispLim"></dl><p class="hint">Lidos do banco (<code>/config</code>): os limites ainda serão ajustados com os experimentos.</p></div>
+      </div>
+    </section>
   </main>
 </div>
 
 <script type="module" src="theme.js"></script>
 <script type="module" src="a11y.js"></script>
 <script type="module" src="tela.js"></script>
+<script type="module" src="analysis.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

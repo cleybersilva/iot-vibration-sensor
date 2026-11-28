@@ -141,3 +141,40 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
   .acc-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:min(420px,90vw);background:var(--card);
     border:1px solid var(--line);border-radius:10px;padding:6px 14px;box-shadow:0 8px 24px rgb(0 0 0 / .35)}
 }
+
+/* ---- Fase 8: abas de análise ---- */
+[hidden]{display:none!important}
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:8px}
+.tab{width:auto;min-height:40px;padding:6px 16px;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;background:transparent;color:var(--mut);white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--txt);border-bottom-color:var(--adv)}
+.tab:hover:not([aria-selected="true"]){background:var(--card)}
+.painel{margin-top:10px}
+.barra{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
+.seg{display:flex;gap:4px}
+.chip{width:auto;min-height:36px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px}
+.chip[aria-pressed="true"]{background:var(--adv);color:var(--on-acc);border-color:var(--adv)}
+label.inline,label.chk{display:inline-flex;margin:0;min-height:36px}
+select{font:inherit;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--txt)}
+.graf{display:block;width:100%;height:250px;background:transparent;border-radius:0}
+.graf.baixo{height:170px}
+.leit{min-height:1.4em;margin:0 0 4px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.esp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.esp-grid.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.esp-grid h3{margin:10px 0 4px;font-size:14px}
+.tabela{overflow-x:auto}
+table.ev{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+table.ev th,table.ev td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.ev th{position:sticky;top:0;background:var(--card);color:var(--mut)}
+code{font-size:12px}
+/* selo de nível: texto + forma (nunca só cor) */
+.nv{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.nv::before{content:"";width:9px;height:9px;background:var(--mut);border-radius:2px;flex:none}
+.nv-ADVISORY::before{background:var(--adv);border-radius:50%}
+.nv-CAUTION::before{background:var(--cau);border-radius:0;transform:rotate(45deg) scale(.85)}
+.nv-WARNING::before{background:var(--warn);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+@media(max-width:860px){.esp-grid,.esp-grid.tres{grid-template-columns:1fr}.graf{height:210px}}
+@media(min-width:1000px) and (min-height:620px){
+  .tabs{flex:none}
+  .painel{flex:1;min-height:0;overflow:auto}
+}
+.grid.painel{overflow:visible}

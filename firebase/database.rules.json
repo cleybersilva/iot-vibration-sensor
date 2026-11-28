@@ -72,6 +72,17 @@
             "resultado": { ".validate": "newData.isString() && newData.val().length <= 60" }
           }
         },
+        "audit": {
+          ".indexOn": ["ts"],
+          "$id": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['ts', 'acao', 'origem', 'uid']) && newData.child('uid').val() === auth.uid",
+            "ts": { ".validate": "newData.isNumber()" },
+            "acao": { ".validate": "newData.isString() && newData.val().matches(/^(flap_on|flap_off|assumir|teste_on|teste_off)$/)" },
+            "origem": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "uid": { ".validate": "newData.isString() && newData.val().length <= 64" }
+          }
+        },
         "baseline": {},
         "config": {},
         "$other": { ".validate": false }

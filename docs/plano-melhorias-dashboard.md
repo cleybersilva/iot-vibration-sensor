@@ -22,6 +22,24 @@ O PR #3 (Lucas) mudou o canal de comando: o dashboard grava `cmd/atuadores` no F
 | 2.5 limpeza do `history` | **pendente** |
 | 3.4 login de operador com lista `admin/operators` | **passa a ser prioridade**: é o que fecha o risco residual de `cmd/` |
 
+## Status do Marco B (2026-11-28)
+
+Reavaliado contra o dashboard do PR #3 (lógica da faixa padrão roda no navegador; o controle é pelo Firebase).
+
+| Tarefa | Situação |
+|---|---|
+| 3.1 validar dados antes de usar | **feito** (`dashboard/validate.js`, 15 testes, 25 pontos reais aceitos) |
+| 3.5 trilha de auditoria | **feito** (`audit/`, só criação, `uid` verificado nas regras, 5 testes) |
+| 3.2 SDK do Firebase local, sem CDN | **adiado** para a Fase 5: o SDK da gstatic é modular e importa chunks por URL; o caminho limpo é empacotar com Vite |
+| 3.3 CSP | **adiado** junto com 3.2: exige tirar o script e o estilo inline do `index.html` (refatoração grande no arquivo que o grupo ainda edita, risco de conflito) |
+| 3.4 login do operador e papéis | **pendente, depende do grupo** (quem são os operadores, e-mail e senha). É o que fecha o risco residual de `cmd/` |
+| 4.1 estado do flap ao abrir | **a verificar no hardware**: o painel começa com `flap=false`; confira o que acontece se a placa estiver com o flap acionado e um painel novo assumir o controle |
+| 4.2 persistência antes do alarme | **já existe** (`CONFIRMA = 3` leituras) |
+| 4.3 retentativa de comando | **coberto** pela renovação a cada 5 s |
+| 4.4 e 4.5 conexão e relógio | **cobertos** (`.info/serverTimeOffset`, idade dos dados, placa offline após 30 s) |
+| 4.6 heartbeat | **coberto** (renovação de `cmd/atuadores` + lease de 20 s na placa) |
+| 4.7 testes de falha | **pendente** (placa cai, rede cai, Firebase cai) |
+
 ## 1. Modelo de ameaças (resumo)
 
 O dashboard comanda um **atuador físico** (flap) e um alarme. Qualquer falha de segurança vira risco operacional, não só vazamento de dados.

@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<!-- CSP: tudo próprio, exceto o VLibras (tradutor de Libras do governo federal), que carrega de vlibras.gov.br.
+     style-src 'unsafe-inline' existe só porque o widget do VLibras injeta estilos; o nosso código não usa estilo inline. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://vlibras.gov.br https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://vlibras.gov.br https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/; font-src 'self' data: https://vlibras.gov.br https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/; connect-src 'self' https://vlibras.gov.br https://*.vlibras.gov.br https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/; frame-src https://vlibras.gov.br; media-src 'self' blob: https://vlibras.gov.br https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Atuador de flap para escoamento turbulento: demonstração</title>
+<meta name="description" content="Um sistema que percebe o escoamento turbulento sobre a asa, aciona o alarme e deixa o operador regularizá-lo com o flap. Veja funcionando.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e1f22">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="landing.css">
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="contido topo-linha">
+    <a class="marca" href="#inicio" aria-label="Atuador de flap, início da página">
+      <svg class="marca-icone" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8" fill="currentColor" opacity=".18"/><path d="M4 18c5-7 13-9 24-4-6 1-9 3-11 7-3 2-9 3-13-3z" fill="currentColor"/></svg>
+      <span>Atuador de flap</span>
+    </a>
+    <nav class="menu" aria-label="Seções da página">
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#experimente">Experimente</a>
+      <a href="#painel">O painel</a>
+      <a href="#qualidade">Qualidade</a>
+      <a href="#acessibilidade">Acessibilidade</a>
+    </nav>
+    <div class="topo-acoes">
+      <button type="button" class="tema" id="btnTema" aria-pressed="false">Tema claro</button>
+      <a class="botao botao-pequeno" href="../dashboard/index.html">Ver demonstração</a>
+    </div>
+  </div>
+</header>
+
+<main id="conteudo">
+
+  <section class="heroi" id="inicio" aria-labelledby="t-heroi">
+    <div class="contido heroi-grade">
+      <div class="heroi-texto">
+        <p class="selo"><span class="selo-ponto" aria-hidden="true"></span>Protótipo didático · CESAR School</p>
+        <h1 id="t-heroi">Perceba o escoamento turbulento <em>antes</em> de ele virar problema.</h1>
+        <p class="heroi-lead">Um sistema que lê vibração e ruído, <strong>aciona um alarme</strong> quando o escoamento sobre a asa sai do normal e deixa a pessoa operadora <strong>regularizá-lo com o flap</strong>, com um clique.</p>
+        <div class="heroi-acoes">
+          <a class="botao" href="../dashboard/index.html" id="cta-principal">Ver a demonstração<span class="seta" aria-hidden="true">→</span></a>
+          <a class="botao botao-contorno" href="#como-funciona">Como funciona</a>
+        </div>
+        <ul class="heroi-pontos" aria-label="Destaques">
+          <li>Alarme sonoro na própria placa</li>
+          <li>O flap só se move por decisão da pessoa operadora</li>
+          <li>Painel acessível, em tempo real</li>
+        </ul>
+      </div>
+      <div class="heroi-visual">
+        <figure class="vitrine">
+          <img src="img/painel-turbulento.png" width="1366" height="657" alt="Painel do operador mostrando o estado ESCOAMENTO TURBULENTO, a asa com linhas de corrente onduladas, o botão para acionar o flap e os gráficos de vibração e ruído acima do limite." fetchpriority="high" decoding="async">
+          <figcaption>O painel no momento em que o escoamento fica turbulento.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" id="como-funciona" aria-labelledby="t-como">
+    <div class="contido">
+      <p class="sobretitulo">Como funciona</p>
+      <h2 id="t-como">Do sinal à ação em quatro passos</h2>
+      <p class="secao-lead">Tudo acontece pelo Firebase: o painel funciona de qualquer rede e não precisa conhecer o endereço da placa.</p>
+      <ol class="passos">
+        <li class="passo">
+          <span class="passo-num" aria-hidden="true">1</span>
+          <h3>Captação</h3>
+          <p>Uma placa ESP32 mede a <strong>vibração</strong> (acelerômetro) e o <strong>ruído</strong> (microfone), calcula a FFT e publica os sinais.</p>
+        </li>
+        <li class="passo">
+          <span class="passo-num" aria-hidden="true">2</span>
+          <h3>Detecção</h3>
+          <p>O painel compara os sinais com a <strong>faixa padrão</strong> do escoamento normal. Duas leituras seguidas fora dela confirmam a mudança.</p>
+        </li>
+        <li class="passo">
+          <span class="passo-num" aria-hidden="true">3</span>
+          <h3>Alarme</h3>
+          <p>Ao detectar o <strong>escoamento turbulento</strong>, o painel liga o alarme: um buzzer soa na placa.</p>
+        </li>
+        <li class="passo">
+          <span class="passo-num" aria-hidden="true">4</span>
+          <h3>Ação do operador</h3>
+          <p>A pessoa aciona o <strong>flap</strong> (um servo). O escoamento volta a ser exibido como laminar e o alarme se desliga.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="secao secao-realce" id="experimente" aria-labelledby="t-exp">
+    <div class="contido">
+      <p class="sobretitulo">Experimente</p>
+      <h2 id="t-exp">A regra do escoamento, na prática</h2>
+      <p class="secao-lead">O painel decide com uma regra simples: <strong>turbulento = dados fora do padrão XOR flap acionado</strong>. Mude as duas chaves e veja o resultado.</p>
+
+      <div class="demo">
+        <div class="demo-controles" role="group" aria-label="Condições simuladas">
+          <button type="button" class="chave" role="switch" aria-checked="false" id="chave-dados">
+            <span class="chave-trilho" aria-hidden="true"><span class="chave-bolinha"></span></span>
+            <span class="chave-texto"><strong>Dados fora do padrão</strong><small id="dados-estado">Vibração e ruído normais</small></span>
+          </button>
+          <button type="button" class="chave" role="switch" aria-checked="false" id="chave-flap">
+            <span class="chave-trilho" aria-hidden="true"><span class="chave-bolinha"></span></span>
+            <span class="chave-texto"><strong>Flap acionado</strong><small id="flap-estado">Flap recolhido</small></span>
+          </button>
+        </div>
+
+        <figure class="palco">
+          <svg id="asa" class="asa" viewBox="0 0 640 280" role="img" aria-labelledby="asa-titulo">
+            <title id="asa-titulo">Asa com linhas de corrente retas: escoamento laminar, flap recolhido.</title>
+            <g class="linhas lam">
+              <path d="M0 62 C150 62 250 40 390 52 S590 66 640 64"/>
+              <path d="M0 88 C150 88 250 70 390 80 S590 90 640 88"/>
+              <path d="M0 112 C140 112 230 98 330 100 S580 116 640 112"/>
+              <path d="M0 178 C150 180 260 190 380 182 S590 172 640 176"/>
+              <path d="M0 204 C150 206 260 216 380 208 S590 198 640 202"/>
+              <path d="M0 230 C150 232 260 240 380 234 S590 226 640 228"/>
+            </g>
+            <g class="linhas tur">
+              <path d="M0 62 C100 62 220 44 330 58 S420 24 470 70 S560 40 590 86 S630 70 640 74"/>
+              <path d="M0 88 C100 88 220 70 330 86 S430 52 480 100 S570 70 600 112 S630 100 640 104"/>
+              <path d="M0 112 C100 110 220 96 320 108 S440 84 490 130 S580 100 610 138 S630 126 640 130"/>
+              <path d="M0 178 C140 182 250 190 380 188 S470 214 520 190 S590 232 640 206"/>
+              <path d="M0 204 C140 208 260 216 380 212 S470 238 530 214 S600 250 640 232"/>
+              <path d="M0 230 C140 234 260 242 380 238 S480 258 540 240 S610 268 640 256"/>
+            </g>
+            <g class="aerofolio">
+              <path class="corpo" d="M150 144 C168 116 236 102 304 108 C340 112 360 124 372 140 L372 152 C320 158 232 162 176 156 C156 154 146 150 150 144 Z"/>
+              <g class="flap-grupo"><path class="flap" d="M372 138 L486 152 L372 156 Z"/></g>
+              <circle class="dobradica" cx="372" cy="147" r="4"/>
+            </g>
+          </svg>
+          <figcaption>Ilustração. Não é simulação física (CFD).</figcaption>
+        </figure>
+
+        <div class="demo-resultado" role="status" aria-live="polite" aria-atomic="true">
+          <p class="demo-estado" id="res-estado">ESCOAMENTO LAMINAR</p>
+          <p class="demo-alarme" id="res-alarme">Alarme desligado</p>
+          <p class="demo-dica" id="res-dica">Tudo dentro do padrão. Nada a fazer.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" id="painel" aria-labelledby="t-painel">
+    <div class="contido">
+      <p class="sobretitulo">O painel</p>
+      <h2 id="t-painel">Feito para a pessoa operadora decidir rápido</h2>
+      <p class="secao-lead">Uma tela de operação, quatro de análise e um balão de ajuda em cada seção explicando o que ela mostra e como usar.</p>
+      <div class="painel-grade">
+        <figure class="vitrine">
+          <img src="img/painel-laminar.png" width="1366" height="657" alt="Painel do operador mostrando ESCOAMENTO LAMINAR com o flap acionado: a asa com o flap abaixado, linhas de corrente retas e o botão Recolher flap." loading="lazy" decoding="async">
+          <figcaption>Com o flap acionado, o escoamento volta a laminar e o alarme se desliga.</figcaption>
+        </figure>
+        <ul class="recursos">
+          <li><h3>Estado sempre visível</h3><p>Uma faixa no topo diz, em texto e com ícone, se o escoamento está laminar ou turbulento.</p></li>
+          <li><h3>Comando do flap</h3><p>Um botão grande. Só um painel comanda por vez, e a placa confirma o que recebeu.</p></li>
+          <li><h3>Análise completa</h3><p>Tendências de até 24 h, eventos, espectros (FFT) com espectrograma e dados da placa.</p></li>
+          <li><h3>Ajuda em cada seção</h3><p>Balões explicam o que cada área mostra, como usar e o que merece atenção.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao secao-realce" id="qualidade" aria-labelledby="t-qual">
+    <div class="contido">
+      <p class="sobretitulo">Qualidade e segurança</p>
+      <h2 id="t-qual">Construído para ser confiável de verdade</h2>
+      <div class="numeros">
+        <div class="numero"><strong>120+</strong><span>testes automatizados passando (firmware, painel e regras do banco)</span></div>
+        <div class="numero"><strong>0</strong><span>violações de acessibilidade nos testes com axe-core</span></div>
+        <div class="numero"><strong>20 s</strong><span>para a placa recolher o flap se o painel sumir (projeto)</span></div>
+        <div class="numero"><strong>5</strong><span>análises no painel: visão geral, tendências, eventos, espectros e dispositivo</span></div>
+      </div>
+      <ul class="lista-qual">
+        <li><h3>A pessoa decide</h3><p>O flap nunca se move sozinho: só quando a pessoa operadora aciona. Cada ação fica registrada para auditoria.</p></li>
+        <li><h3>Falha segura</h3><p>O painel renova o comando a cada 5 s. A placa foi projetada para desligar o alarme e recolher o flap se a renovação parar.</p></li>
+        <li><h3>Dados protegidos</h3><p>Regras no banco validam cada dado, e o painel usa uma política de segurança de conteúdo restritiva, sem código de terceiros.</p></li>
+        <li><h3>Testado como se usa</h3><p>Testes de ponta a ponta simulam a placa e conferem layout em notebooks e celular, o ciclo do alarme e a acessibilidade.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="secao" id="para-quem" aria-labelledby="t-quem">
+    <div class="contido">
+      <p class="sobretitulo">Para quem é</p>
+      <h2 id="t-quem">Um demonstrador para ensinar, pesquisar e prototipar</h2>
+      <ul class="cartoes">
+        <li><h3>Ensino de engenharia</h3><p>Mostra, numa bancada, como sensores, nuvem, alarme e atuador se encaixam em um sistema de monitoramento.</p></li>
+        <li><h3>Pesquisa e laboratório</h3><p>Os dados ficam disponíveis (espectros, histórico e eventos) para experimentos e para ajustar os limites do alarme.</p></li>
+        <li><h3>Prototipagem de IHM</h3><p>Uma interface de operação acessível, pronta para ser adaptada a outros atuadores e sinais.</p></li>
+      </ul>
+      <p class="aviso"><strong>Importante:</strong> este é um protótipo didático. O servo representa o flap e o buzzer representa o alarme. Não é um produto certificado para uso em aeronaves.</p>
+    </div>
+  </section>
+
+  <section class="secao secao-realce" id="acessibilidade" aria-labelledby="t-acc">
+    <div class="contido">
+      <p class="sobretitulo">Acessibilidade</p>
+      <h2 id="t-acc">Para todas as pessoas, desde o primeiro clique</h2>
+      <ul class="cartoes">
+        <li><h3>Libras</h3><p>Esta página tem o <strong>VLibras</strong>: clique no ícone de acessibilidade, no canto da tela, para ver o conteúdo traduzido para a Língua Brasileira de Sinais.</p></li>
+        <li><h3>Teclado e leitor de tela</h3><p>Tudo se opera pelo teclado, com foco visível, e o painel anuncia só o que mudou.</p></li>
+        <li><h3>Contraste e movimento</h3><p>Tema claro e escuro, alto contraste e animação que pode ser pausada. O estado nunca depende só de cor.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="chamada" id="demo" aria-labelledby="t-demo">
+    <div class="contido chamada-conteudo">
+      <h2 id="t-demo">Veja o projeto funcionando</h2>
+      <p>Abra o painel de operação e acompanhe o escoamento, o alarme e o flap na prática.</p>
+      <a class="botao botao-grande" href="../dashboard/index.html" id="cta-final">Ver a demonstração<span class="seta" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="rodape">
+  <div class="contido rodape-grade">
+    <div>
+      <p class="rodape-titulo">Atuador de flap para escoamento turbulento</p>
+      <p>Grupo 2 · MPES CESAR 2026.2, Mestrado Profissional em Engenharia de Software, CESAR School.</p>
+      <p class="pequeno">Cleyber Gomes da Silva, Daniel Cavalcante Macedo, Eduardo Cavalcanti de Andrade Filho, Estela de Lacerda Oliveira, Lucas Rodrigues Albino e Policarpo de Freitas.</p>
+    </div>
+    <ul class="rodape-links" aria-label="Links">
+      <li><a href="../dashboard/index.html">Demonstração (painel)</a></li>
+      <li><a href="https://github.com/cleybersilva/iot-vibration-sensor">Código no GitHub</a></li>
+      <li><a href="#inicio">Voltar ao topo</a></li>
+    </ul>
+  </div>
+</footer>
+
+<!-- VLibras: widget oficial do governo federal. Inicializado em landing.js (sem script inline, por causa da CSP). -->
+<div vw class="enabled">
+  <div vw-access-button class="active"></div>
+  <div vw-plugin-wrapper>
+    <div class="vw-plugin-top-wrapper"></div>
+  </div>
+</div>
+<script src="https://vlibras.gov.br/app/vlibras-plugin.js" defer></script>
+<script type="module" src="landing.js"></script>
+<script src="pwa.js" defer></script>
+</body>
+</html>

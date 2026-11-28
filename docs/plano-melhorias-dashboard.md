@@ -30,8 +30,8 @@ Reavaliado contra o dashboard do PR #3 (lógica da faixa padrão roda no navegad
 |---|---|
 | 3.1 validar dados antes de usar | **feito** (`dashboard/validate.js`, 15 testes, 25 pontos reais aceitos) |
 | 3.5 trilha de auditoria | **feito** (`audit/`, só criação, `uid` verificado nas regras, 5 testes) |
-| 3.2 SDK do Firebase local, sem CDN | **adiado** para a Fase 5: o SDK da gstatic é modular e importa chunks por URL; o caminho limpo é empacotar com Vite |
-| 3.3 CSP | **adiado** junto com 3.2: exige tirar o script e o estilo inline do `index.html` (refatoração grande no arquivo que o grupo ainda edita, risco de conflito) |
+| 3.2 SDK do Firebase local, sem CDN | **feito** (`dashboard/vendor/firebase.js`, 298 KB, build reproduzível, conferido no CI). Sem Vite: o `python -m http.server` continua funcionando |
+| 3.3 CSP | **feito**: script e estilo saíram do `index.html` para `app.js` e `style.css` (conteúdo movido sem alteração, só os imports mudaram). **Quem editava o script dentro do `index.html` agora edita `app.js`** |
 | 3.4 login do operador e papéis | **pendente, depende do grupo** (quem são os operadores, e-mail e senha). É o que fecha o risco residual de `cmd/` |
 | 4.1 estado do flap ao abrir | **a verificar no hardware**: o painel começa com `flap=false`; confira o que acontece se a placa estiver com o flap acionado e um painel novo assumir o controle |
 | 4.2 persistência antes do alarme | **já existe** (`CONFIRMA = 3` leituras) |

@@ -5,7 +5,6 @@
 #include "levels.h"
 
 // Retrato do sistema que a interface desenha. Preenchido pelas tarefas sob o mutex de main.cpp.
-constexpr int kSpecPx = 128;  // uma coluna do OLED por ponto do espectro
 
 struct ChannelView {
   hums::Level level = hums::Level::SemRef;
@@ -15,7 +14,6 @@ struct ChannelView {
   float fs = 0;  // taxa de amostragem real medida
   bool latched = false;
   char cause[24] = "";
-  uint8_t spec[kSpecPx] = {};  // altura de cada coluna (0..kSpecH)
   // calibração
   bool calibrating = false;
   float calibProgress = 0;  // 0..1
@@ -40,5 +38,10 @@ struct Model {
   bool alarmeAsa = false;    // alarme do cenário da asa soando (comandado pelo dashboard)
   bool flap = false;
   bool ctrlPerdido = false;  // dashboard parou de renovar o comando
+  uint8_t ctrl = 0;          // act::Ctrl: 0 nenhum, 1 ok, 2 perdido
+  float servoGraus = 0;
+  int8_t rssi = 0;           // 0 = sem Wi-Fi
+  char ip[16] = "";
+  uint32_t nuvemIdadeS = 0;  // segundos desde o último envio/consulta bem-sucedido ao Firebase
   uint32_t buzzerRemS = 0;  // cloud::Net: 0 off, 1 sem Wi-Fi, 2 Wi-Fi, 3 Firebase ok, 4 erro
 };

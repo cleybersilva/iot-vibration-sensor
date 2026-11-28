@@ -6,6 +6,8 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 
+#include <atomic>
+
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -16,6 +18,7 @@
 #include "spectrum_codec.h"
 #include "hal/buzzer.h"
 #include "actuators.h"
+#include "hal/servo.h"
 
 using hums::levelName;
 
@@ -41,10 +44,14 @@ HTTPClient http;
 String idToken, refreshToken;
 uint32_t tokenExpiresAt = 0;  // millis
 bool authTried = false;
+uint32_t lastOkMs = 0;      // último envio/consulta bem-sucedido (vigia de conexão travada)
 uint32_t authRetryAt = 0;   // próxima tentativa de login permitida
 uint32_t backoffUntil = 0;  // após uma falha, espera antes de tentar de novo
 
-// comandos (cmd/buzzer)
+// comandos (cmd/buzzer e cmd/atuadores)
+SemaphoreHandle_t cmdMtx;        // os comandos chegam pelo stream ou pela consulta de reserva
+std::atomic<bool> forceLive{false};  // atuador mudou: confirmar em live já
+String pendingAck;               // PATCH de confirmação do buzzer, enviado pela tarefa principal
 String lastCmdId;
 bool cmdPrimed = false;       // 1ª leitura após o boot só registra o id: não executa comando antigo
 int64_t serverOffsetMs = 0;   // hora do servidor ≈ millis() + offset
@@ -98,6 +105,18 @@ String jsonObj(const String& s, const char* key) {
   i = s.indexOf('{', i + k.length());
   const int j = i < 0 ? -1 : s.indexOf('}', i);
   return j < 0 ? "" : s.substring(i, j + 1);
+}
+
+const char* resetReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "energia";
+    case ESP_RST_SW: return "software";
+    case ESP_RST_PANIC: return "PANIC (travou)";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "WATCHDOG";
+    case ESP_RST_BROWNOUT: return "BROWNOUT (energia fraca)";
+    case ESP_RST_EXT: return "botao reset";
+    default: return "outro";
+  }
 }
 
 void saveRefresh() {
@@ -166,7 +185,7 @@ int request(const char* method, const char* path, const char* payload, size_t le
   String url = String(FIREBASE_DATABASE_URL) + "/hums/" + devId + "/" + path + ".json?print=silent";
   if (!idToken.isEmpty()) url += "&auth=" + idToken;
   http.begin(tls, url);
-  http.setTimeout(8000);
+  http.setTimeout(6000);
   http.addHeader("Content-Type", "application/json");
   const int code = http.sendRequest(method, (uint8_t*)payload, len);
   http.end();
@@ -174,6 +193,7 @@ int request(const char* method, const char* path, const char* payload, size_t le
   xSemaphoreTake(mtx, portMAX_DELAY);
   st.lastHttp = code;
   if (code >= 200 && code < 300) {
+    lastOkMs = millis();
     st.sent++;
     st.net = Net::Ok;
   } else {
@@ -182,7 +202,7 @@ int request(const char* method, const char* path, const char* payload, size_t le
   }
   xSemaphoreGive(mtx);
 
-  if (code < 200 || code >= 300) backoffUntil = millis() + 5000;  // sem martelar o servidor
+  if (code < 200 || code >= 300) backoffUntil = millis() + 2000;  // sem martelar o servidor (curto: comandos não podem esperar)
   if (code == 401 || code == 403) {  // token expirou ou regras mudaram: tenta logar de novo (no máx. 1x/min)
     idToken = "";
     authTried = false;
@@ -195,12 +215,13 @@ int get(const char* path, String& out) {
   String url = String(FIREBASE_DATABASE_URL) + "/hums/" + devId + "/" + path + ".json";
   if (!idToken.isEmpty()) url += "?auth=" + idToken;
   http.begin(tls, url);
-  http.setTimeout(8000);
+  http.setTimeout(6000);
   const int code = http.GET();
   out = code == 200 ? http.getString() : String();
+  if (code == 200) lastOkMs = millis();
   http.end();
   if (code != 200) {
-    backoffUntil = millis() + 5000;
+    backoffUntil = millis() + 2000;
     xSemaphoreTake(mtx, portMAX_DELAY);
     st.failed++;
     st.lastHttp = code;
@@ -247,21 +268,36 @@ bool handleBuzzerCommand(const String& s) {
   Serial.printf("{\"cmd\":\"buzzer\",\"acao\":\"%s\",\"id\":\"%s\",\"resultado\":\"%s\"}\n", acao.c_str(),
                 id.c_str(), resultado);
   char b[96];
-  const int len = snprintf(b, sizeof b, "{\"executado_em\":%s,\"resultado\":\"%s\"}", "{\".sv\":\"timestamp\"}", resultado);
-  request("PATCH", "cmd/buzzer", b, len);
+  snprintf(b, sizeof b, "{\"executado_em\":%s,\"resultado\":\"%s\"}", "{\".sv\":\"timestamp\"}", resultado);
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  pendingAck = b;  // a tarefa principal envia (o stream não pode esperar uma requisição)
+  xSemaphoreGive(mtx);
   return true;
 }
 
+bool applyAtuadores(const String& a) {
+  if (a.indexOf("\"alarme\"") < 0) return false;
+  return act::command(jsonRaw(a, "alarme") == "true", jsonRaw(a, "flap") == "true", jsonRaw(a, "ts").c_str(),
+                      jsonRaw(a, "origem").c_str(), jsonRaw(a, "fluxo").c_str());
+}
+
+// Aplica cmd/ (atuadores + buzzer), venha do stream ou da consulta. Serializado por cmdMtx.
+void applyCommands(const String& atuadores, const String& buzzerObj, bool haveBuzzer) {
+  xSemaphoreTake(cmdMtx, portMAX_DELAY);
+  bool changed = atuadores.length() && applyAtuadores(atuadores);
+  if (haveBuzzer) changed |= handleBuzzerCommand(buzzerObj);
+  xSemaphoreGive(cmdMtx);
+  if (changed) forceLive = true;
+}
+
 // Lê cmd/ inteiro (buzzer + atuadores) numa requisição só.
-bool pollCommands() {
+// Consulta cmd/ (uma GET pequena na conexão já aberta). Chamada a cada CLOUD_CMD_MS e antes de cada envio.
+// Obs.: um stream (SSE) seria mais rápido, mas exige uma 2ª conexão TLS (~55 KB) que não cabe na RAM junto
+// com a dos envios: testado, derrubou todos os envios.
+void pollCommands() {
   String s;
-  if (get("cmd", s) != 200) return false;
-  const String a = jsonObj(s, "atuadores");
-  bool changed = false;
-  if (a.length())
-    changed = act::command(jsonRaw(a, "alarme") == "true", jsonRaw(a, "flap") == "true", jsonRaw(a, "ts").c_str(),
-                 jsonRaw(a, "origem").c_str(), jsonRaw(a, "fluxo").c_str());
-  return handleBuzzerCommand(jsonObj(s, "buzzer")) || changed;
+  if (get("cmd", s) != 200) return;
+  applyCommands(jsonObj(s, "atuadores"), jsonObj(s, "buzzer"), true);
 }
 
 // ------------------------------------------------------------------ payloads
@@ -271,9 +307,9 @@ int liveJson(char* o, size_t cap, const Frame& f, bool full) {
   const float dbfs = 20 * log10f(m.snd.rms > 1e-6f ? m.snd.rms : 1e-6f);
   int n = snprintf(o, cap,
                    "{\"ts\":%s,\"up_ms\":%lu,\"nivel\":\"%s\",\"diag\":\"%s\","
-                   "\"vib\":{\"lvl\":\"%s\",\"rms_g\":%.5f,\"delta_db\":%.2f,\"f_hz\":%.1f",
+                   "\"vib\":{\"lvl\":\"%s\",\"rms_g\":%.5f,\"delta_db\":%.2f,\"f_hz\":%.1f,\"mudo\":%s",
                    kSv, (unsigned long)millis(), levelName(m.diag.overall), m.diag.text, levelName(m.vib.level),
-                   m.vib.rms, m.vib.deltaDb, m.vib.domFreq);
+                   m.vib.rms, m.vib.deltaDb, m.vib.domFreq, servo::busy() ? "true" : "false");
   if (full)
     n += snprintf(o + n, cap - n, ",\"fs_hz\":%.1f,\"travado\":%s,\"causa\":\"%s\",\"calibrando\":%s", f.vibFs,
                   m.vib.latched ? "true" : "false", m.vib.cause, m.vib.calibrating ? "true" : "false");
@@ -392,21 +428,47 @@ void internetDiagnostics() {
                 code, loc.c_str(), veredito);
 }
 
+// Regra de conexão (rede pública com vários pontos de acesso de mesmo nome e 2,4 GHz congestionado):
+// procura a rede e conecta no ponto de acesso MAIS FORTE (BSSID fixo); se não achar, tenta pelo nome.
+void connectBest() {
+  const int n = WiFi.scanNetworks();
+  int best = -1;
+  for (int i = 0; i < n; i++)
+    if (WiFi.SSID(i) == WIFI_SSID && (best < 0 || WiFi.RSSI(i) > WiFi.RSSI(best))) best = i;
+  if (best >= 0) {
+    Serial.printf("{\"cloud\":\"conectando no ponto mais forte\",\"bssid\":\"%s\",\"rssi\":%d,\"canal\":%d}\n",
+                  WiFi.BSSIDstr(best).c_str(), (int)WiFi.RSSI(best), (int)WiFi.channel(best));
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD, WiFi.channel(best), WiFi.BSSID(best));
+  } else {
+    Serial.printf("{\"cloud\":\"rede '%s' nao encontrada no scan, tentando pelo nome\"}\n", WIFI_SSID);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  }
+  WiFi.scanDelete();
+}
+
 void task(void*) {
   WiFi.mode(WIFI_STA);
-  wifiDiagnostics();
+  WiFi.setSleep(false);                          // rádio sempre acordado: sem atraso de 0,3–1,3 s nem quedas
+  WiFi.setTxPower(WIFI_POWER_19_5dBm);           // potência máxima
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL); // na reconexão automática, prefere o ponto mais forte
   WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  wifiDiagnostics();
+  connectBest();
   tls.setInsecure();  // TODO: fixar o certificado raiz do Google (GTS Root R1/R4). Ver docs.
+  // Tempos-limite curtos: na rede pública uma conexão às vezes some sem responder nem recusar, e os
+  // padrões do ESP32 (handshake até 120 s) deixavam a tarefa parada por minutos, sem enviar nem ler comandos.
+  tls.setHandshakeTimeout(8);    // s
+  http.setConnectTimeout(5000);  // ms
   http.setReuse(true);  // mantém a conexão TLS aberta entre envios (evita handshake a cada 2 s)
 
-  uint32_t tLive = 0, tSpec = 0, tHist = 0, tStat = 0, tCmd = 0, tTime = 0;
+  uint32_t tLive = 0, tSpecV = 0, tSpecS = 0, tHist = 0, tStat = 0, tCmd = 0, tTime = 0;
   bool configSent = false;
   uint32_t offlineSince = 0;
   bool diagDone = false;
 
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(100));
+    vTaskDelay(pdMS_TO_TICKS(20));
     if (WiFi.status() != WL_CONNECTED) {
       setNet(Net::NoWifi);
       configSent = false;
@@ -416,7 +478,7 @@ void task(void*) {
       if (millis() - offlineSince > 20000) {
         Serial.println("{\"cloud\":\"wifi: refazendo a conexao\"}");
         WiFi.disconnect();
-        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+        connectBest();
         offlineSince = millis();
       }
       continue;
@@ -432,6 +494,23 @@ void task(void*) {
     xSemaphoreGive(mtx);
 
     const uint32_t now = millis();
+    // Vigia: Wi-Fi conectado mas nada dando certo há 30 s = conexão TLS presa. Derruba e abre outra;
+    // depois de 90 s, refaz também o Wi-Fi.
+    if (lastOkMs == 0) lastOkMs = now;
+    if (now - lastOkMs > 30000) {
+      static uint8_t resets = 0;
+      Serial.printf("{\"cloud\":\"vigia: %lus sem sucesso, reabrindo a conexao\"}\n", (unsigned long)((now - lastOkMs) / 1000));
+      http.end();
+      tls.stop();
+      if (++resets >= 3) {
+        resets = 0;
+        Serial.println("{\"cloud\":\"vigia: refazendo o Wi-Fi\"}");
+        WiFi.disconnect();
+        connectBest();
+      }
+      lastOkMs = now;
+      continue;
+    }
     if ((int32_t)(now - backoffUntil) < 0) continue;
     const bool expired = !idToken.isEmpty() && (int32_t)(now - tokenExpiresAt) > 0;
     if ((!authTried || expired) && (int32_t)(now - authRetryAt) >= 0) {
@@ -440,47 +519,52 @@ void task(void*) {
     }
     int len;
 
-    // 0. comando do operador (latência <= CLOUD_CMD_MS)
+    // 0. comando do operador: SEMPRE antes de qualquer envio (latência ≈ 1 requisição, não a fila toda)
     if (now - tCmd >= CLOUD_CMD_MS) {
       tCmd = now;
-      if (pollCommands()) tLive = 0;  // publica o novo estado do buzzer logo
+      pollCommands();
+    }
+    if (forceLive.exchange(false)) tLive = 0;      // atuador mudou: confirma no próximo envio
+    {
+      xSemaphoreTake(mtx, portMAX_DELAY);
+      const String ack = pendingAck;
+      pendingAck = "";
+      xSemaphoreGive(mtx);
+      if (ack.length()) request("PATCH", "cmd/buzzer", ack.c_str(), ack.length());
     }
     if (tStat && (tTime == 0 || now - tTime >= 60000)) {  // 1ª vez logo após o 1º /status
       tTime = now;
       syncServerTime();
     }
 
-    // 1. eventos (prioridade: mudanças de nível)
+    // A partir daqui: no máximo UM envio por volta, para o próximo comando nunca esperar a fila inteira.
+    // 1. eventos (mudanças de nível)
     Event e;
-    while (xQueuePeek(events, &e, 0) == pdTRUE) {
+    if (xQueuePeek(events, &e, 0) == pdTRUE) {
       len = snprintf(body, sizeof body,
                      "{\"ts\":%s,\"up_ms\":%lu,\"canal\":\"%s\",\"de\":\"%s\",\"para\":\"%s\",\"causa\":\"%s\","
                      "\"valor\":%.2f}",
                      kSv, (unsigned long)e.upMs, e.canal, e.de, e.para, e.causa, e.valor);
-      if (request("POST", "events", body, len) / 100 != 2) break;  // tenta de novo depois
-      xQueueReceive(events, &e, 0);
+      if (request("POST", "events", body, len) / 100 == 2) xQueueReceive(events, &e, 0);
+      continue;
     }
 
     // 2. configuração (uma vez por conexão) e referências (quando mudam)
     if (!configSent) {
       len = configJson(body, sizeof body);
       configSent = request("PUT", "config", body, len) / 100 == 2;
+      continue;
     }
     hums::Baseline b;
     bool dv = false, ds = false;
     xSemaphoreTake(mtx, portMAX_DELAY);
     if (baseVibDirty) { b = baseVib; dv = true; }
+    else if (baseSndDirty) { b = baseSnd; ds = true; }
     xSemaphoreGive(mtx);
-    if (dv) {
-      len = baselineJson(body, sizeof body, b, "g");
-      if (request("PUT", "baseline/vib", body, len) / 100 == 2) baseVibDirty = false;
-    }
-    xSemaphoreTake(mtx, portMAX_DELAY);
-    if (baseSndDirty) { b = baseSnd; ds = true; }
-    xSemaphoreGive(mtx);
-    if (ds) {
-      len = baselineJson(body, sizeof body, b, "fs");
-      if (request("PUT", "baseline/som", body, len) / 100 == 2) baseSndDirty = false;
+    if (dv || ds) {
+      len = baselineJson(body, sizeof body, b, dv ? "g" : "fs");
+      if (request("PUT", dv ? "baseline/vib" : "baseline/som", body, len) / 100 == 2) (dv ? baseVibDirty : baseSndDirty) = false;
+      continue;
     }
 
     // 3. dados periódicos a partir do último retrato
@@ -497,20 +581,28 @@ void task(void*) {
       tLive = now;
       len = liveJson(body, sizeof body, work, true);
       request("PUT", "live", body, len);
+      continue;
     }
-    if (now - tSpec >= CLOUD_SPECTRUM_MS) {
-      tSpec = now;
-      char extra[48];
-      snprintf(extra, sizeof extra, ",\"ts\":%s", kSv);
+    char extra[48];
+    snprintf(extra, sizeof extra, ",\"ts\":%s", kSv);
+    if (now - tSpecV >= CLOUD_SPECTRUM_MS) {
+      tSpecV = now;
+      tSpecS = now - CLOUD_SPECTRUM_MS / 2;  // o do som vai na metade do intervalo
       if ((len = spectrumJson(body, sizeof body, work.vibMag, VIB_N / 2, work.vibDf, work.vib, extra)))
         request("PUT", "spectrum/vib", body, len);
-      if (work.sndDf > 0 && (len = spectrumJson(body, sizeof body, work.sndMag, SND_N / 2, work.sndDf, work.snd, extra)))
+      continue;
+    }
+    if (work.sndDf > 0 && now - tSpecS >= CLOUD_SPECTRUM_MS) {
+      tSpecS = now;
+      if ((len = spectrumJson(body, sizeof body, work.sndMag, SND_N / 2, work.sndDf, work.snd, extra)))
         request("PUT", "spectrum/som", body, len);
+      continue;
     }
     if (now - tHist >= CLOUD_HISTORY_MS) {
       tHist = now;
       len = liveJson(body, sizeof body, work, false);
       request("POST", "history", body, len);
+      continue;
     }
     if (now - tStat >= CLOUD_STATUS_MS) {
       tStat = now;
@@ -518,11 +610,14 @@ void task(void*) {
       len = snprintf(body, sizeof body,
                      "{\"online\":true,\"ts\":%s,\"up_s\":%lu,\"fw\":\"%s\",\"ip\":\"%s\",\"rssi_dbm\":%d,"
                      "\"auth\":\"%s\",\"enviados\":%lu,\"falhas\":%lu,\"eventos_na_fila\":%lu,"
-                     "\"eventos_descartados\":%lu,\"overruns\":%lu}",
+                     "\"eventos_descartados\":%lu,\"overruns\":%lu,\"heap_livre\":%u,\"maior_bloco\":%u,"
+                     "\"reset\":\"%s\"}",
                      kSv, (unsigned long)(millis() / 1000), FW_VERSION, WiFi.localIP().toString().c_str(), s.rssi,
                      s.auth, (unsigned long)s.sent, (unsigned long)s.failed, (unsigned long)s.queued,
-                     (unsigned long)s.dropped, (unsigned long)work.m.overruns);
+                     (unsigned long)s.dropped, (unsigned long)work.m.overruns, (unsigned)ESP.getFreeHeap(),
+                     (unsigned)ESP.getMaxAllocHeap(), resetReason());
       request("PUT", "status", body, len);
+      continue;
     }
   }
 }
@@ -545,6 +640,7 @@ void begin() {
   st.net = Net::NoWifi;
   Serial.printf("{\"cloud\":\"ligando\",\"device\":\"%s\",\"ssid\":\"%s\"}\n", devId, WIFI_SSID);
   // core 1, prioridade 1: abaixo do loop (3), que precisa atender o acelerômetro a cada 1,23 ms
+  cmdMtx = xSemaphoreCreateMutex();
   xTaskCreatePinnedToCore(task, "cloud", 12288, nullptr, 1, nullptr, 1);
 }
 
@@ -582,6 +678,9 @@ Status status() {
   xSemaphoreTake(mtx, portMAX_DELAY);
   s = st;
   s.queued = events ? uxQueueMessagesWaiting(events) : 0;
+  s.lastOkAgeS = lastOkMs ? (millis() - lastOkMs) / 1000 : 0;
+  if (WiFi.status() == WL_CONNECTED) snprintf(s.ip, sizeof s.ip, "%s", WiFi.localIP().toString().c_str());
+  else s.rssi = 0;
   xSemaphoreGive(mtx);
   return s;
 }

@@ -102,20 +102,6 @@ static std::atomic<bool> calibSndReq{false};  // botão → micTask
 static std::atomic<bool> btnShort{false}, btnLong{false};
 static std::atomic<uint32_t> btnHoldMs{0};
 
-// Espectro → alturas de coluna em escala log (dB), para o OLED.
-static void toPixels(const SpectrumAnalyzer& a, uint8_t* out, float topAmp, float rangeDb) {
-  const float* mag = a.magnitude();
-  const size_t per = a.bins() / kSpecPx;
-  for (int x = 0; x < kSpecPx; x++) {
-    float m = 0;
-    for (size_t k = x * per; k < (x + 1) * per; k++)
-      if (mag[k] > m) m = mag[k];
-    const float db = 20 * log10f(m > 1e-9f ? m : 1e-9f) - 20 * log10f(topAmp);
-    float h = (db + rangeDb) / rangeDb * kSpecH;
-    out[x] = h < 0 ? 0 : h > kSpecH ? kSpecH : (uint8_t)h;
-  }
-}
-
 static void fillChannel(ChannelView& v, const Detector& d, const Spectrum& s, float fs) {
   v.level = d.level();
   v.deltaDb = d.deltaDb();
@@ -222,7 +208,6 @@ static void micTask(void*) {
     xSemaphoreTake(lock, portMAX_DELAY);
     fillChannel(model.snd, sndDet, s, fs);
     model.sndMuted = muted;
-    toPixels(sndAna, model.snd.spec, 0.5f, 60);
     memcpy(sndMagShared, sndAna.magnitude(), sizeof sndMagShared);
     sndSpecShared = s;
     sndBinHz = sndAna.binHz();
@@ -312,7 +297,6 @@ void setup() {
 }
 
 void loop() {
-  static Screen screen = Screen::Resumo;
   static BaselineBuilder bb;
   static bool calib = false;
   static uint32_t calibStart = 0, lastWin = millis(), i2cErr = 0;
@@ -390,8 +374,6 @@ void loop() {
     } else if (anyLatched) {
       vibDet.ack();
       ackReq = true;
-    } else {
-      screen = (Screen)(((int)screen + 1) % (int)Screen::Count);
     }
   }
 
@@ -410,7 +392,6 @@ void loop() {
   static Model snap;
   xSemaphoreTake(lock, portMAX_DELAY);
   fillChannel(model.vib, vibDet, s, fs);
-  toPixels(vibAna, model.vib.spec, 0.25f, 50);
   if (calib) model.vib.calibProgress = (now - calibStart) / (CALIB_SECONDS * 1000.0f);
   model.overruns = acc.overruns();
   model.diag = diagnose(model.vib.level, model.snd.level, model.cur.level);
@@ -420,6 +401,14 @@ void loop() {
   model.alarmeAsa = as.alarmeSoando;
   model.flap = as.flap;
   model.ctrlPerdido = as.ctrl == act::Ctrl::Perdido;
+  model.ctrl = (uint8_t)as.ctrl;
+  model.servoGraus = as.servoGraus;
+  {
+    const cloud::Status cs = cloud::status();
+    model.rssi = (int8_t)cs.rssi;
+    snprintf(model.ip, sizeof model.ip, "%s", cs.ip);
+    model.nuvemIdadeS = cs.lastOkAgeS;
+  }
   model.buzzerOn = buzzer::active();
   model.buzzerRemS = buzzer::remainingS();
   snap = model;
@@ -501,7 +490,7 @@ void loop() {
   frame.vibFs = fs;
   cloud::publishFrame(frame);
 
-  uiRender(snap, screen, btnHoldMs);
+  uiRender(snap, btnHoldMs);
 
   // 6. telemetria (RF-57): uma linha JSON por janela
   const cloud::Status ns = cloud::status();

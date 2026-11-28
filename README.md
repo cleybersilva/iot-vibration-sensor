@@ -131,7 +131,7 @@ Placa **RoboCore ESP32** (placa didática com sensores integrados).
 |---|---|---|
 | I2C | SDA D21 · SCL D22 (400 kHz) | OLED + acelerômetro |
 | Acelerômetro MMA8452Q | `0x1D` · INT1 D34 | sensor principal (data-ready por interrupção) |
-| Display OLED SSD1306 | `0x3C` | 4 telas: resumo, FFT vib, FFT som, corrente |
+| Display OLED SSD1306 | `0x3C` | estado da placa: Wi-Fi, IP, nuvem, flap, alarme (os dados ficam no dashboard) |
 | Microfone | A36 (VP) | áudio bruto, offset de ~1,5 V |
 | Slider | A39 (VN) | corrente simulada (**invertido** nesta placa) |
 | Botão | D27 | toque curto: reconhecer / trocar tela · 3 s: calibrar |

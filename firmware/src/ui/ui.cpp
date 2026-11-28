@@ -42,18 +42,6 @@ static void outputs(Level overall) {
 
 // ------------------------------------------------------------------ OLED
 
-static const char* shortName(Level l) {
-  switch (l) {
-    case Level::SemRef:   return "S/REF";
-    case Level::Parado:   return "PARADO";
-    case Level::Normal:   return "NORMAL";
-    case Level::Advisory: return "ADVSRY";
-    case Level::Caution:  return "CAUTN";
-    case Level::Warning:  return "WARN";
-  }
-  return "?";
-}
-
 // Faixa de título: invertida quando há alerta, piscando no WARNING.
 static void header(const char* title, Level lvl, bool latched) {
   const bool alert = hums::severity(lvl) > 0;
@@ -70,122 +58,46 @@ static void header(const char* title, Level lvl, bool latched) {
   if (!inv) oled.drawFastHLine(0, 10, 128, SSD1306_WHITE);
 }
 
-// Linha do resumo: rótulo, nível curto (invertido se em alerta) e valor.
-static void row(int y, const char* label, Level lvl, const char* value) {
+
+// Linha "rótulo .... valor" (valor alinhado à direita; invertido quando `alerta`).
+static void linhaEstado(int y, const char* rotulo, const char* valor, bool alerta = false) {
   oled.setCursor(0, y);
-  oled.print(label);
-  const bool alert = hums::severity(lvl) > 0;
-  const char* n = shortName(lvl);
-  if (alert) oled.fillRect(23, y - 1, 6 * strlen(n) + 2, 9, SSD1306_WHITE);
-  oled.setTextColor(alert ? SSD1306_BLACK : SSD1306_WHITE);
-  oled.setCursor(24, y);
-  oled.print(n);
+  oled.print(rotulo);
+  const int w = 6 * strlen(valor), x = 127 - w;
+  if (alerta) oled.fillRect(x - 2, y - 1, w + 3, 9, SSD1306_WHITE);
+  oled.setTextColor(alerta ? SSD1306_BLACK : SSD1306_WHITE);
+  oled.setCursor(x, y);
+  oled.print(valor);
   oled.setTextColor(SSD1306_WHITE);
-  oled.setCursor(127 - 6 * strlen(value), y);
-  oled.print(value);
 }
 
-// Resumo: uma linha por sinal, linha de detalhe e o diagnóstico em destaque no rodapé.
-static void drawResumo(const Model& m) {
-  static const char* const net[] = {"HUMS", "HUMS -", "HUMS w", "HUMS FB", "HUMS FB!"};
-  header(net[m.net < 5 ? m.net : 0], m.diag.overall, m.vib.latched || m.snd.latched || m.cur.latched);
+// Tela única: estado da PLACA (os dados dos sensores ficam no dashboard).
+static void drawStatus(const Model& m) {
+  static const char* const netTxt[] = {"desligada", "SEM WI-FI", "conectando", "ok", "SEM RESPOSTA"};
+  header("PLACA HUMS", m.alarmeAsa ? Level::Warning : Level::Normal, false);
   char v[24];
 
-  // sem referência ainda não existe dB relativo: mostra o valor absoluto
-  if (m.vib.level == Level::SemRef) snprintf(v, sizeof v, "%.3fg", m.vib.rms);
-  else snprintf(v, sizeof v, "%+.1fdB", m.vib.deltaDb);
-  row(13, "VIB", m.vib.level, v);
-  if (m.sndMuted) snprintf(v, sizeof v, "(buzzer)");  // detecção de som pausada
-  else if (m.snd.level == Level::SemRef) snprintf(v, sizeof v, "%.0fdBFS", 20 * log10f(m.snd.rms > 1e-6f ? m.snd.rms : 1e-6f));
-  else snprintf(v, sizeof v, "%+.1fdB", m.snd.deltaDb);
-  row(22, "SOM", m.snd.level, v);
-  snprintf(v, sizeof v, "%.2fA %3.0f%%", m.cur.amps, m.cur.ratio * 100);
-  row(31, "COR", m.cur.level, v);
+  if (m.net == 0) snprintf(v, sizeof v, "desligado");
+  else if (m.rssi == 0) snprintf(v, sizeof v, "SEM SINAL");
+  else snprintf(v, sizeof v, "ok %ddBm", m.rssi);
+  linhaEstado(13, "Wi-Fi", v, m.net == 1);
+  linhaEstado(22, "IP", m.ip[0] ? m.ip : "-");
+  if (m.net == 3 || (m.net == 4 && m.nuvemIdadeS < 15)) snprintf(v, sizeof v, "ok (%lus)", (unsigned long)m.nuvemIdadeS);
+  else snprintf(v, sizeof v, "%s %lus", netTxt[m.net < 5 ? m.net : 0], (unsigned long)m.nuvemIdadeS);
+  linhaEstado(31, "Nuvem", v, m.net == 4 && m.nuvemIdadeS >= 15);
 
-  // detalhe: frequência e RMS da vibração, nível sonoro absoluto
-  snprintf(v, sizeof v, "%.0fHz %.3fg %.0fdBFS", m.vib.domFreq, m.vib.rms,
-           20 * log10f(m.snd.rms > 1e-6f ? m.snd.rms : 1e-6f));
-  oled.setCursor(0, 41);
-  oled.print(v);
+  snprintf(v, sizeof v, "%s %.0f%c", m.flap ? "ACIONADO" : "recolhido", m.servoGraus, (char)247);
+  linhaEstado(40, "Flap", v, m.flap);
+  linhaEstado(49, "Alarme", m.alarmeAsa ? "SOANDO" : m.buzzerOn ? "buzzer" : "mudo", m.alarmeAsa);
 
-  // diagnóstico
-  const bool alert = hums::severity(m.diag.overall) > 0;
-  const bool latched = m.vib.latched || m.snd.latched || m.cur.latched;
-  char buz[22];
-  snprintf(buz, sizeof buz, "BUZZER %lus: BOTAO", (unsigned long)m.buzzerRemS);
-  const char* text = !(frame & 1)       ? (m.flap ? "FLAP ACIONADO" : m.diag.text)
-                     : m.alarmeAsa       ? "ALARME ASA: BOTAO"
-                     : m.buzzerOn        ? buz
-                     : latched           ? "BOTAO: RECONHECER"
-                     : m.ctrlPerdido     ? "SEM CONTROLADOR"
-                     : m.flap            ? "FLAP ACIONADO"
-                                         : m.diag.text;
-  if (alert) oled.fillRect(0, 51, 128, 13, SSD1306_WHITE);
-  else oled.drawRect(0, 51, 128, 13, SSD1306_WHITE);
-  oled.setTextColor(alert ? SSD1306_BLACK : SSD1306_WHITE);
-  oled.setCursor((128 - 6 * (int)strlen(text)) / 2, 54);
-  oled.print(text);
-  oled.setTextColor(SSD1306_WHITE);
-}
-
-// Espectro em barras (uma coluna por pixel), com marcações de frequência.
-static void drawSpectrum(const ChannelView& c, const char* title, const char* const ticks[], int nTicks) {
-  char t[22];
-  snprintf(t, sizeof t, "%s %.0fHz", title, c.domFreq);
-  header(t, c.level, c.latched);
-  const int base = 10 + 2 + kSpecH;  // linha de base do gráfico
-  for (int x = 0; x < kSpecPx; x++)
-    if (c.spec[x]) oled.drawFastVLine(x, base - c.spec[x], c.spec[x], SSD1306_WHITE);
-  oled.drawFastHLine(0, base, 128, SSD1306_WHITE);
-  for (int i = 0; i < nTicks; i++) {
-    const int x = (int)(127.0f * i / (nTicks - 1));
-    oled.drawPixel(x, base + 1, SSD1306_WHITE);
-    const int w = 6 * strlen(ticks[i]);
-    int tx = x - w / 2;
-    if (tx < 0) tx = 0;
-    if (tx + w > 128) tx = 128 - w;
-    oled.setCursor(tx, base + 3);
-    oled.print(ticks[i]);
-  }
-  // valor do desvio no canto superior do gráfico
-  snprintf(t, sizeof t, "%+.1fdB", c.deltaDb);
-  if (c.level != Level::SemRef) {
-    oled.setCursor(127 - 6 * strlen(t), 13);
-    oled.print(t);
-  }
-}
-
-static void bar(int y, float frac, const char* label) {
-  if (frac < 0) frac = 0;
-  if (frac > 1) frac = 1;
-  oled.setCursor(0, y);
-  oled.print(label);
-  oled.drawRect(30, y, 98, 8, SSD1306_WHITE);
-  oled.fillRect(31, y + 1, (int)(96 * frac), 6, SSD1306_WHITE);
-}
-
-static void drawCorrente(const Model& m) {
-  header("CORRENTE", m.cur.level, m.cur.latched);
-  char v[22];
-  oled.setTextSize(2);
-  snprintf(v, sizeof v, "%.2f A", m.cur.amps);
-  oled.setCursor(0, 14);
-  oled.print(v);
-  oled.setTextSize(1);
-  snprintf(v, sizeof v, "In=%.2fA", CUR_NOMINAL_A);
-  oled.setCursor(127 - 6 * strlen(v), 14);
-  oled.print(v);
-  snprintf(v, sizeof v, "%.0f%%", m.cur.ratio * 100);
-  oled.setCursor(127 - 6 * strlen(v), 23);
-  oled.print(v);
-
-  // barra de carga: escala até 200%, com marca na nominal
-  bar(34, m.cur.ratio / 2.0f, "CARGA");
-  const int xn = 31 + 96 / 2;
-  oled.drawFastVLine(xn, 32, 12, SSD1306_WHITE);
-  bar(46, m.cur.heatPct / 100.0f, "I2t");
-  oled.setCursor(0, 56);
-  oled.print(m.cur.cause);
+  // rodapé: o que o operador precisa fazer, se algo
+  const char* msg = m.alarmeAsa       ? "botao = silenciar"
+                    : m.ctrlPerdido   ? "dashboard ausente"
+                    : m.ctrl == 0     ? "aguardando dashboard"
+                    : m.buzzerOn      ? "botao = parar buzzer"
+                                      : "controle: dashboard";
+  oled.setCursor((128 - 6 * (int)strlen(msg)) / 2, 57);
+  oled.print(msg);
 }
 
 static void drawCalibrating(const Model& m) {
@@ -247,36 +159,15 @@ void uiFatal(const char* title, const char* l1, const char* l2) {
   oled.display();
 }
 
-void uiRender(const Model& m, Screen s, uint32_t holdMs) {
+void uiRender(const Model& m, uint32_t holdMs) {
   frame++;
   outputs(m.diag.overall);
   if (!oledOk) return;
   oled.clearDisplay();
   oled.setTextSize(1);
 
-  if (m.vib.calibrating || m.snd.calibrating) {
-    drawCalibrating(m);
-  } else {
-    switch (s) {
-      case Screen::Resumo:
-        drawResumo(m);
-        break;
-      case Screen::Vibracao: {
-        static const char* const t[] = {"0", "100", "200", "300", "400"};
-        drawSpectrum(m.vib, "VIB", t, 5);
-        break;
-      }
-      case Screen::Som: {
-        static const char* const t[] = {"0", "1k", "2k", "3k", "4k"};
-        drawSpectrum(m.snd, "SOM", t, 5);
-        break;
-      }
-      case Screen::Corrente:
-      default:
-        drawCorrente(m);
-        break;
-    }
-  }
+  if (m.vib.calibrating || m.snd.calibrating) drawCalibrating(m);
+  else drawStatus(m);
   if (holdMs > 300) drawHold(holdMs);
   oled.display();
 }

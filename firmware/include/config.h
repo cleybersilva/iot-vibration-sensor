@@ -70,7 +70,7 @@ static const int PIN_BAR[4] = {17, 16, 4, 13};
 // Credenciais em secrets.h. Contrato dos dados em ../docs/firebase-dashboard.md
 #define FW_VERSION         "0.2"
 #define CLOUD_LIVE_MS      2000    // /live: estado atual (sobrescreve)
-#define CLOUD_SPECTRUM_MS  5000    // /spectrum/vib e /spectrum/som (sobrescreve)
+#define CLOUD_SPECTRUM_MS  10000   // /spectrum/vib e /spectrum/som, alternados (sobrescreve)
 #define CLOUD_HISTORY_MS   10000   // /history: um ponto de tendência (acrescenta)
 #define CLOUD_STATUS_MS    10000   // /status: batimento (o dashboard detecta offline por ele)
 #define CLOUD_EVENT_QUEUE  32      // eventos guardados sem rede (descarta os mais antigos)
@@ -91,7 +91,7 @@ static const int PIN_BAR[4] = {17, 16, 4, 13};
 #define BUZZER_MAX_S       30      // duração máxima de um acionamento (segurança)
 #define BUZZER_DEFAULT_S   10
 #define BUZZER_MUTE_MIC_MS 500     // detecção de som suspensa enquanto toca e por este tempo depois
-#define CLOUD_CMD_MS       1000    // consulta de comandos no Firebase (cmd/buzzer)
+#define CLOUD_CMD_MS       300     // consulta de comandos (cmd/), sempre antes de cada envio
 #define CLOUD_CMD_MAX_AGE_S 15     // comando mais velho que isso é ignorado (ex.: placa estava offline)
 
 // ------------------------------------------------------------------ atuadores do cenário da asa (comandados pelo dashboard)
@@ -100,7 +100,7 @@ static const int PIN_BAR[4] = {17, 16, 4, 13};
 #define SERVO_MAX_US        2400   // pulso em 180°
 #define FLAP_RECOLHIDO_DEG  0
 #define FLAP_ACIONADO_DEG   40
-#define FLAP_VEL_DEG_S      60     // velocidade do flap (movimento suave, como um atuador real)
+#define FLAP_VEL_DEG_S      240    // velocidade do flap: 40° em ~0,17 s (ainda suave, sem tranco)
 #define ACT_LEASE_S         20     // sem renovação do dashboard por este tempo: alarme desliga e flap recolhe
 
 #if RELAY_ENABLED && BUZZER_ENABLED && (PIN_RELAY == PIN_BUZZER)

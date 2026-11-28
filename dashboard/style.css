@@ -57,7 +57,10 @@ button.theme{width:auto;margin:0;padding:6px 14px;min-height:36px;border-radius:
 label{display:flex;gap:10px;align-items:center;min-height:44px;font-size:13px;color:var(--mut);margin-top:4px;cursor:pointer}
 input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--adv)}
 ul{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
-.stale{opacity:.45}
+/* Dado antigo: borda tracejada + etiqueta, NÃO opacidade. Esmaecer o texto derrubava o contraste para ~2,7:1 (WCAG AA exige 4,5:1)
+   justamente quando a placa está offline e a pessoa quer ler o último valor. */
+.stale{border-style:dashed;border-color:var(--cau)}
+.stale h2::after{content:" · dados antigos";color:var(--cau);text-transform:none;letter-spacing:0}
 dd.alto{color:var(--warn);font-weight:700}
 .charts canvas{margin-top:6px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin-top:4px}

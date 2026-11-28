@@ -1,0 +1,26 @@
+# Atualizações semanais das dependências e das GitHub Actions. Ver docs/runbook-seguranca.md, seção 6.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 3
+    groups:
+      desenvolvimento: { dependency-type: development }   # uma única PR para as dependências de desenvolvimento
+    ignore:
+      # O SDK do Firebase é EMPACOTADO em dashboard/vendor/firebase.js. Versão maior muda o código que roda no navegador:
+      # decidir à mão, rodar `npm run vendor` e os testes e2e. Menores e correções entram, mas o CI falha até o bundle ser regenerado.
+      - dependency-name: firebase
+        update-types: ["version-update:semver-major"]
+    labels: [dependencias]
+  - package-ecosystem: npm
+    directory: /firebase
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 2
+    groups:
+      desenvolvimento: { dependency-type: development }
+    labels: [dependencias]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencias]

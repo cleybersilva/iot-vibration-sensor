@@ -1,0 +1,7 @@
+# O SDK do Firebase é código de terceiros já minificado (298 KB): analisar o fonte de terceiros só gera ruído.
+# O que importa é o nosso código, e o CI confere que o bundle é exatamente o build do fonte.
+paths-ignore:
+  - dashboard/vendor
+  - "**/node_modules"
+  - dashboard/test-results
+  - dashboard/playwright-report

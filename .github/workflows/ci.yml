@@ -38,3 +38,53 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx firebase emulators:exec --only database --project demo-hums --config ../firebase.json "node --test tests/rules.test.mjs"
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: dashboard/package-lock.json }
+      - name: dependências do dashboard
+        working-directory: dashboard
+        run: npm ci --no-audit --no-fund
+      - name: Chromium do Playwright
+        working-directory: dashboard
+        run: npx playwright install --with-deps chromium
+      - name: "testes e2e (placa simulada, SDK do Firebase falso, sem rede e sem tocar o banco real)"
+        working-directory: dashboard
+        run: npx playwright test
+      - name: relatório e rastros (só se falhar)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-e2e
+          path: |
+            dashboard/playwright-report
+            dashboard/test-results
+          retention-days: 7
+
+  dependencias:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: dashboard (o que é empacotado para o navegador)
+        working-directory: dashboard
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=critical          # falha só em CRÍTICA
+          npm audit --audit-level=high || echo "::warning::vulnerabilidades altas em ferramentas de desenvolvimento; ver docs/runbook-seguranca.md, seção 6"
+      - name: o bundle do navegador não contém código de Node vulnerável
+        working-directory: dashboard
+        run: |
+          # As vulnerabilidades do SDK do Firebase são do cliente HTTP de Node (undici) e do gRPC do Firestore.
+          # Se algum deles aparecer no bundle, o advisory passa a valer para o navegador e o job falha.
+          ! grep -q "undici" vendor/firebase.js
+          ! grep -q "grpc-js" vendor/firebase.js
+      - name: ferramenta de teste das regras (não vai para o navegador)
+        working-directory: firebase
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=critical

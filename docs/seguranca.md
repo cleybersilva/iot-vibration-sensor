@@ -3,6 +3,8 @@
 > Complementa `plano-melhorias-dashboard.md`. O dashboard comanda um **atuador físico** (servo do flap) e um buzzer: falha de segurança é risco operacional.
 > **Arquitetura atual (PR #3):** o dashboard grava `cmd/atuadores` e `cmd/buzzer` no Firebase; a placa lê `cmd/` a cada 1 s, obedece e confirma em `live`. Não há API HTTP na placa. Contrato em `docs/firebase-dashboard.md` §4.8.
 
+> Procedimentos de operação (incidente, rotação de chave, atualização do SDK, política de dependências): `docs/runbook-seguranca.md`.
+
 ## 1. Ameaças e defesas
 
 | # | Ameaça | Defesa | Onde | Testado |

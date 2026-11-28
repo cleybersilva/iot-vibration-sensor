@@ -23,3 +23,7 @@ dashboard/config.js
 node_modules/
 *-debug.log
 firebase/firebase.json
+
+# Playwright
+test-results/
+playwright-report/

@@ -4,7 +4,14 @@
   "type": "module",
   "scripts": {
     "vendor": "esbuild vendor/src/entry.js --bundle --minify --format=esm --target=es2022 --legal-comments=eof --outfile=vendor/firebase.js",
-    "test": "node --test tests/validate.test.mjs tests/dados.test.mjs"
+    "test": "node --test tests/validate.test.mjs tests/dados.test.mjs",
+    "e2e": "playwright test",
+    "check": "npm test && npm run e2e"
   },
-  "devDependencies": { "esbuild": "0.24.2", "firebase": "10.14.1" }
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "esbuild": "0.24.2",
+    "firebase": "10.14.1"
+  }
 }

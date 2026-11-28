@@ -106,6 +106,22 @@ Quatro abas novas, **somente leitura** (não escrevem no banco nem tocam a lógi
 
 **Testes:** 25 unitários novos (`dashboard/tests/dados.test.mjs`) com dados reais da placa, incluindo as chaves de horário do Firebase e os harmônicos de interferência conferidos com a documentação.
 
+## Status da Fase 9 (2026-11-28)
+
+| Tarefa | Situação |
+|---|---|
+| 9.1 testes unitários da lógica | **parcial**: 40 unitários (`node --test`) para validação, chaves do Firebase, espectro e harmônicos, com dados reais. A regra de turbulência (faixa, histerese, XOR do flap) mora dentro do `app.js` e é testada **por e2e**, não por unitário; separá-la em módulo é a Fase 5 e continua pendente |
+| 9.2 e2e com a placa simulada | **feito**: 45 testes Playwright (`dashboard/e2e/`) contra um SDK do Firebase falso, sem rede e sem tocar o banco real. Layout em 5 notebooks, janela baixa e celular; ciclo laminar, turbulência, alarme, flap e auditoria; amostra inválida; "só visualizar"; painel que não controla; abas, teclado e downloads; CSP; axe em dois temas, alto contraste e celular |
+| 9.3 CI | **feito, ainda não rodou no GitHub**: jobs `e2e` e `dependencias` novos. **Lighthouse não foi configurado** |
+| 9.4 CodeQL, Dependabot e `npm audit` | **feito, ainda não rodou no GitHub**. Política: o CI falha em vulnerabilidade **crítica** e verifica que o bundle do navegador não contém `undici` nem `grpc-js` (onde estão as altas do SDK). `firebase-tools` subiu para 15.37.0 (crítica do `node-tar`; 24/24 regras passam) |
+| 9.5 runbook | **feito**: `docs/runbook-seguranca.md` |
+
+**O que os e2e acharam e foi corrigido nesta fase** (nenhum desses foi visto pelas auditorias manuais anteriores):
+1. **Tabela de eventos** rolava na horizontal no celular sem ser alcançável pelo teclado (WCAG 2.1.1).
+2. **Estado "dados antigos"** esmaecia o cartão de sensores com opacidade 45% (contraste ~2,7:1, ilegível justo quando a placa está offline). Agora usa borda tracejada e a etiqueta "dados antigos".
+
+**Prova de que o teste de layout protege:** com o CSS de antes da correção do #18 restaurado, 10 dos 13 testes de layout **falham**; com o CSS atual, passam. (Minha primeira tentativa dessa prova usou o CSS errado, porque a `main` já tinha a correção; só reparei ao conferir o arquivo servido.)
+
 ## 1. Modelo de ameaças (resumo)
 
 O dashboard comanda um **atuador físico** (flap) e um alarme. Qualquer falha de segurança vira risco operacional, não só vazamento de dados.

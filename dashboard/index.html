@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://*.firebaseio.com; style-src 'self'; img-src 'self' data:; frame-src https://*.firebaseio.com; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://*.firebaseio.com; style-src 'self'; img-src 'self' data:; frame-src https://*.firebaseio.com; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="dark light">
 <title>Atuador de flap para escoamento turbulento</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e1f22">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <!-- Rodar: python -m http.server 8080 (nesta pasta) e abrir http://localhost:8080
      Toda a comunicação com a placa passa pelo Firebase: funciona de qualquer rede, também em https. -->
 <link rel="stylesheet" href="style.css">
@@ -208,5 +211,6 @@
 <script type="module" src="analysis.js"></script>
 <script type="module" src="ajuda.js"></script>
 <script type="module" src="app.js"></script>
+<script src="pwa.js" defer></script>
 </body>
 </html>

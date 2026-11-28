@@ -1,0 +1,39 @@
+{
+  "name": "Atuador de flap: painel de operação",
+  "short_name": "Painel do flap",
+  "description": "Painel em tempo real do atuador de flap: mostra o escoamento, o alarme e comanda o flap.",
+  "lang": "pt-BR",
+  "id": "./",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1e1f22",
+  "theme_color": "#1e1f22",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "categories": [
+    "utilities",
+    "productivity"
+  ]
+}

@@ -13,6 +13,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:8123",
     viewport: { width: 1366, height: 657 },
     deviceScaleFactor: 1,
+    serviceWorkers: "block",                 // o service worker (PWA) só é exercitado em pwa.spec.mjs; nos demais, rede direta
     reducedMotion: "reduce",                 // sem transições: mede cores e posições finais
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
     trace: "retain-on-failure",

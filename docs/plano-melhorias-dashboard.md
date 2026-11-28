@@ -40,6 +40,20 @@ Reavaliado contra o dashboard do PR #3 (lógica da faixa padrão roda no navegad
 | 4.6 heartbeat | **coberto** (renovação de `cmd/atuadores` + lease de 20 s na placa) |
 | 4.7 testes de falha | **pendente** (placa cai, rede cai, Firebase cai) |
 
+## Status da Fase 6 (2026-11-28)
+
+Só apresentação: nenhuma mudança na lógica de decisão nem no envio de comandos. Em `app.js` são 3 linhas (resolução do canvas) e 1 constante (tamanho da asa).
+
+| Tarefa | Situação |
+|---|---|
+| 6.1 hierarquia | **parcial**: faixa de estado redesenhada (sem borda lateral, ícone de formato + tom de fundo + texto) e, no celular, o comando do flap sobe para logo abaixo da asa. A reorganização completa do layout desktop não foi feita |
+| 6.2 canvas | **feito**: nítido em telas HiDPI (DPR até 2) e asa maior (L 400 para 520). `ResizeObserver` não foi necessário: o canvas já escala por CSS |
+| 6.3 linhas de corrente e vórtices | **não feito**: é a animação do PR #3; mexer nela é decisão do grupo |
+| 6.4 tema claro e escuro | **feito**: segue o sistema, botão manual, escolha lembrada (`theme.js`). O canvas fica escuro nos dois temas |
+| 6.5 mobile | **feito**: estado fixo no topo, ordem dos cartões, alvos de toque de 44 px, sem rolagem horizontal a 390 px |
+| 6.6 favicon e transições | **feito** (favicon SVG; transições desligadas com `prefers-reduced-motion`). Fonte do sistema mantida: a CSP não permite fonte externa |
+| Contraste | **medido**: texto ≥ 4,5:1 nos dois temas; o subtítulo do banner escuro estava em 4,3 e foi corrigido |
+
 ## 1. Modelo de ameaças (resumo)
 
 O dashboard comanda um **atuador físico** (flap) e um alarme. Qualquer falha de segurança vira risco operacional, não só vazamento de dados.

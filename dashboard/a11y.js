@@ -96,6 +96,19 @@ function beep() {
   }
 }
 
+// ---------------------------------------------------------------- colunas com rolagem alcançáveis pelo teclado
+for (const [sel, rotulo] of [[".grid > div:first-child", "Asa, sensores e gráficos"], [".grid > div:last-child", "Comandos, placa e registro"]]) {
+  const col = document.querySelector(sel);
+  if (!col) continue;
+  const ajustar = () => {
+    const rola = col.scrollHeight > col.clientHeight + 1 && getComputedStyle(col).overflowY !== "visible";
+    if (rola) { col.tabIndex = 0; col.setAttribute("role", "region"); col.setAttribute("aria-label", rotulo); }
+    else { col.removeAttribute("tabindex"); col.removeAttribute("role"); col.removeAttribute("aria-label"); }
+  };
+  new ResizeObserver(ajustar).observe(col);
+  ajustar();
+}
+
 // ---------------------------------------------------------------- atalhos (nunca no flap)
 addEventListener("keydown", e => {
   if (e.key === "Escape" && $("acc").open) { $("acc").open = false; $("acc").querySelector("summary").focus(); return; }

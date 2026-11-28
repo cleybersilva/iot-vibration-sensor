@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - uses: actions/setup-java@v4   # o emulador do Firebase precisa de Java
+      - uses: actions/setup-java@v6   # o emulador do Firebase precisa de Java
         with: { distribution: temurin, java-version: 21 }
       - name: SDK do Firebase versionado confere com o código-fonte (cadeia de suprimentos)
         working-directory: dashboard

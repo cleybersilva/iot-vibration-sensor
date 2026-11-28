@@ -1,0 +1,48 @@
+name: pages
+# Publica a landing (/landing/) e o painel (/dashboard/) no GitHub Pages a cada merge na main.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      pages: write      # publicar o site
+      id-token: write   # o deploy-pages prova a origem por OIDC
+    steps:
+      - uses: actions/checkout@v7
+      - name: montar o site (só o que o navegador precisa)
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
+        run: |
+          mkdir -p _site
+          cp -r landing _site/landing
+          rsync -a --exclude node_modules --exclude e2e --exclude tests --exclude test-results --exclude playwright-report \
+                --exclude 'package*.json' --exclude playwright.config.js --exclude config.js dashboard/ _site/dashboard/
+          if [ -n "$FIREBASE_API_KEY" ] && [ -n "$FIREBASE_DATABASE_URL" ]; then
+            printf 'export const CONFIG = { firebase: { apiKey: %s, databaseURL: %s }, deviceId: "esp32-3397e0" };\n' \
+              "$(jq -Rn --arg v "$FIREBASE_API_KEY" '$v')" "$(jq -Rn --arg v "$FIREBASE_DATABASE_URL" '$v')" > _site/dashboard/config.js
+          else
+            echo "::notice::sem FIREBASE_API_KEY/FIREBASE_DATABASE_URL: o painel publicado abre sem dados (usa config.example.js)"
+            cp dashboard/config.example.js _site/dashboard/config.js
+          fi
+          printf '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=landing/"><title>Atuador de flap</title><a href="landing/">Atuador de flap para escoamento turbulento</a></html>\n' > _site/index.html
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

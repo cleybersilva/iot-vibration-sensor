@@ -243,12 +243,12 @@ ABAS.forEach((a, i) => {
   });
 });
 
-// Segurança operacional: se o fluxo virar TURBULENTO enquanto a pessoa olha outra aba, volta para o comando do flap.
+// Segurança operacional: se o escoamento virar TURBULENTO enquanto a pessoa olha outra aba, volta para o comando do flap.
 // Só quando ESTE painel é quem controla (pílula "Este painel no controle"): quem só observa não tem o botão e não deve ser tirado da análise.
 let tituloAnterior = $("bannerTxt").textContent.trim();
 new MutationObserver(() => {
   const t = $("bannerTxt").textContent.trim();
-  if (t === "FLUXO TURBULENTO" && tituloAnterior !== t && atual !== "visao" && $("pCtrl").textContent.includes("Este painel")) mostrar("visao");
+  if (t === "ESCOAMENTO TURBULENTO" && tituloAnterior !== t && atual !== "visao" && $("pCtrl").textContent.includes("Este painel")) mostrar("visao");
   tituloAnterior = t;
 }).observe($("bannerTxt"), { childList: true, characterData: true, subtree: true });
 

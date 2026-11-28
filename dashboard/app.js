@@ -113,7 +113,7 @@ function avaliar(a) {
 }
 
 // A regra: turbulento = (dados fora da faixa) XOR (flap acionado); o alarme soa quando turbulento.
-const foraEfetivo = () => fora || $("chkForce").checked;
+const foraEfetivo = () => fora;
 const turbulento = () => foraEfetivo() !== flap;
 
 let alarmeAnt = null;
@@ -144,7 +144,7 @@ function souControlador() {
 }
 
 async function enviar(forcar = false) {
-  if ($("chkView").checked || (!souControlador() && !forcar)) return;
+  if (!souControlador() && !forcar) return;
   const cmd = { alarme: turbulento(), flap, ts: serverTimestamp(), origem: TAB,
                 fluxo: turbulento() ? "TURBULENTO" : "LAMINAR" };
   const mudou = !remoto || remoto.origem !== TAB || remoto.alarme !== cmd.alarme || remoto.flap !== cmd.flap;
@@ -161,7 +161,6 @@ $("btnFlap").onclick = () => {
   decidir(); enviar();
 };
 $("btnTake").onclick = () => { log("Este painel assumiu o controle"); auditar("assumir"); enviar(true); };
-$("chkForce").onchange = () => { log($("chkForce").checked ? "Teste: dados forçados fora da faixa" : "Teste encerrado"); auditar($("chkForce").checked ? "teste_on" : "teste_off"); decidir(); };
 
 // Ao abrir: carrega os últimos 5 min do histórico para os gráficos já começarem preenchidos.
 // As chaves que o Firebase gera (push id) começam com o horário em base 64: filtrar pela chave dispensa
@@ -191,9 +190,8 @@ function render() {
   pill($("pBoard"), placaViva ? "on" : "off", placaViva ? `Placa ${CONFIG.deviceId} online` :
        ultimoSinal ? `Placa sem resposta há ${Math.round((agora() - ultimoSinal) / 1000)} s` : "Placa offline");
   const ctrl = souControlador();
-  pill($("pCtrl"), $("chkView").checked ? "warnp" : ctrl ? "on" : "warnp",
-       $("chkView").checked ? "Só visualização" : ctrl ? "Este painel no controle" : `Controle: ${remoto?.origem}`);
-  $("btnTake").hidden = ctrl || $("chkView").checked;
+  pill($("pCtrl"), ctrl ? "on" : "warnp", ctrl ? "Este painel no controle" : `Controle: ${remoto?.origem}`);
+  $("btnTake").hidden = ctrl;
 
   // confirmação: a placa repete em live.atuadores o que recebeu
   const at = live?.atuadores;
@@ -202,9 +200,9 @@ function render() {
 
   const b = $("banner");
   const tur = turbulento(), f = foraEfetivo();
-  if (!fresh && !$("chkForce").checked) { b.className = "banner"; $("bannerTxt").textContent = liveAt ? "SEM DADOS ATUAIS" : "AGUARDANDO DADOS"; $("bannerSub").textContent = "sem renovação, a placa desliga o alarme e recolhe o flap em 20 s"; }
-  else if (!tur) { b.className = "banner lam"; $("bannerTxt").textContent = "FLUXO LAMINAR"; $("bannerSub").textContent = f ? "flap acionado compensando a perturbação (sensores fora da faixa)" : "dentro da faixa padrão"; }
-  else { b.className = "banner tur"; $("bannerTxt").textContent = "FLUXO TURBULENTO"; $("bannerSub").textContent = f ? "dados fora da faixa: alarme acionado, acione o flap" : "flap acionado sem necessidade: alarme acionado, recolha o flap"; }
+  if (!fresh) { b.className = "banner"; $("bannerTxt").textContent = liveAt ? "SEM DADOS ATUAIS" : "AGUARDANDO DADOS"; $("bannerSub").textContent = "sem renovação, a placa desliga o alarme e recolhe o flap em 20 s"; }
+  else if (!tur) { b.className = "banner lam"; $("bannerTxt").textContent = "ESCOAMENTO LAMINAR"; $("bannerSub").textContent = f ? "flap acionado compensando a perturbação (sensores fora da faixa)" : "dentro da faixa padrão"; }
+  else { b.className = "banner tur"; $("bannerTxt").textContent = "ESCOAMENTO TURBULENTO"; $("bannerSub").textContent = f ? "dados fora da faixa: alarme acionado, acione o flap" : "flap acionado sem necessidade: alarme acionado, recolha o flap"; }
 
   // alerta imediato: o 1º valor acima do padrão já aparece, antes de confirmar
   if (!fora && contaFora > 0) $("bannerSub").textContent = `⚠ valor acima do padrão: confirmando (${contaFora}/${CONFIRMA})`;
@@ -227,7 +225,7 @@ function render() {
   const btn = $("btnFlap");
   btn.textContent = flap ? "Recolher flap" : "Acionar flap";
   // Não bloqueia com a placa sem resposta: o comando é um estado guardado no Firebase, aplicado quando ela voltar.
-  btn.disabled = !ctrl || $("chkView").checked;
+  btn.disabled = !ctrl;
   btn.classList.toggle("act", flap);
   btn.classList.toggle("urgent", tur && ctrl);
   $("flapHint").textContent = !ctrl ? "Outro painel está no controle." :
@@ -401,7 +399,7 @@ function frame(now) {
     requestAnimationFrame(frame); return;
   }
   const dt = Math.min(0.05, (now - last) / 1000) * slow, t = now / 1000 * slow; last = now;
-  // a exibição segue a regra (fora XOR flap): o flap baixado sem necessidade também perturba o fluxo
+  // a exibição segue a regra (fora XOR flap): o flap baixado sem necessidade também perturba o escoamento
   const target = turbulento() ? Math.min(1, 0.6 + Math.max(0, indice - 1) * 0.25) : 0;
   Tcur += (target - Tcur) * Math.min(1, dt * 1.5);
   flapAng += ((flap ? FLAP_MAX : 0) - flapAng) * Math.min(1, dt * 3);

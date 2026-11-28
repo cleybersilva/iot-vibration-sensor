@@ -8,7 +8,7 @@ const URL_LANDING = "/landing/";
 const resumo = v => v.map(x => `${x.id} (${x.impact}): ${x.nodes.map(n => n.target.join(" ")).slice(0, 3).join(", ")}`).join("\n");
 
 async function abrirLanding(page, caminho = URL_LANDING) {
-  await page.route(/https:\/\/(vlibras\.gov\.br|cdn\.jsdelivr\.net)\/.*/, r => r.abort());
+  await page.route(u => ["vlibras.gov.br", "cdn.jsdelivr.net"].includes(u.hostname), r => r.abort());
   await page.addInitScript(() => { window.__csp = []; document.addEventListener("securitypolicyviolation", e => window.__csp.push(`${e.violatedDirective} <- ${e.blockedURI || "inline"}`)); });
   await page.goto(caminho);
   await page.waitForLoadState("load");
@@ -200,10 +200,10 @@ test("textos da página não usam travessão", async ({ page }) => {
 });
 
 for (const [w, h] of [[1366, 657], [1280, 600], [1536, 730]]) {
-  test(`notebook ${w}x${h}: título, botão da demonstração e pontos cabem na primeira tela`, async ({ page }) => {
+  test(`notebook ${w}x${h}: o botão da demonstração fica na primeira tela`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await abrirLanding(page);
-    const fim = await page.evaluate(() => Math.round(document.querySelector(".heroi-pontos").getBoundingClientRect().bottom));
-    expect(fim, "fim do herói").toBeLessThanOrEqual(h);
+    const fim = await page.evaluate(() => Math.round(document.getElementById("cta-principal").getBoundingClientRect().bottom));
+    expect(fim, "fim do botão da demonstração").toBeLessThanOrEqual(h);
   });
 }

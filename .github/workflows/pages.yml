@@ -41,7 +41,7 @@ jobs:
           printf '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=landing/"><title>Atuador de flap</title><a href="landing/">Atuador de flap para escoamento turbulento</a></html>\n' > _site/index.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - id: deploy
